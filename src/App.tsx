@@ -1,5 +1,5 @@
-import { Fragment, type ReactNode, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
-import { CalendarIcon, CheckIcon, ChevronDownIcon, CircleAlertIcon, CircleCheckIcon, ClipboardCopyIcon, ClipboardPasteIcon, DownloadIcon, FileSpreadsheetIcon, EyeOffIcon, SearchIcon, Undo2Icon, XIcon } from "lucide-react"
+import { Fragment, type ReactNode, Suspense, lazy, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { CalendarIcon, CheckIcon, ChevronDownIcon, CircleAlertIcon, CircleCheckIcon, CircleHelpIcon, ClipboardCopyIcon, ClipboardPasteIcon, DownloadIcon, FileSpreadsheetIcon, EyeOffIcon, SearchIcon, Undo2Icon, XIcon } from "lucide-react"
 import { toast } from "sonner"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -29,6 +29,7 @@ import { cn } from "@/lib/utils"
 type Passo = { ajustes: Record<number, Ajustes>; escolhas: Record<number, Partial<Sel>>; todas?: boolean; aba: number; fim: number | null; regra: RegraMeses }
 type Dados = { texto: string; arquivo?: Arquivo; escolhas: Record<number, Partial<Sel>>; ajustes: Record<number, Ajustes>; todas?: boolean }
 const VAZIO: Dados = { texto: "", escolhas: {}, ajustes: {} }
+const COLADO = "Dados colados"
 const pl = (n: number, um: string, varios: string) => `${num(n, 0)} ${n === 1 ? um : varios}`
 const claude = () => (window as any).claude
 // Data digitada vira o número de série do Excel
@@ -43,7 +44,10 @@ const noId = (id: string) => setTimeout(() => {
 
 const salvos = new Set<string>() // planilhas já guardadas no banco do navegador
 
+const trazAjuda = () => import("@/components/ajuda"), Ajuda = lazy(trazAjuda) // só carrega quando alguém vai abrir
+
 export default function App() {
+  const [ajuda, setAjuda] = useState(false), [usouAjuda, setUsouAjuda] = useState(false)
   const [dados, setDados] = useState<Dados>(VAZIO)
   const [pilha, setPilha] = useState<Dados[]>([]), passado = pilha.at(-1) ?? null // o que estava aberto antes, do mais antigo ao mais novo
   const [digitado, setDigitado] = useState<{ n0: number; t: string; jeito?: "fica" | "solto" } | null>(null)
@@ -73,7 +77,7 @@ export default function App() {
 
   const x = INDICES[ind], maxFim = kN(x) + (comFim ? 0 : 1), fim = Math.min(fimSel ?? maxFim, maxFim)
   const fonte = useDeferredValue(dados), pendente = fonte !== dados, calculando = pendente && (fonte.arquivo !== dados.arquivo || fonte.texto !== dados.texto) // a tela inteira mostra o que já foi calculado; dados novos entram todos de uma vez
-  const { arquivo } = fonte, plan = arquivo?.plan, aba = arquivo?.aba ?? 0
+  const { arquivo } = fonte, colado = !arquivo || arquivo.nome === COLADO, plan = arquivo?.plan, aba = arquivo?.aba ?? 0
   const col = useMemo(() => colunas(arquivo ? arquivo.linhas : tabela(fonte.texto)), [arquivo, fonte.texto])
   const sel = selecao(col, fonte.escolhas[aba]), largura = col.nome.length, destino = sel.H === NOVA ? largura : sel.H
   const regra = useMemo(() => ({ x, ind, fim, comIni, comFim, piso }), [x, ind, fim, comIni, comFim, piso, base])
@@ -128,7 +132,7 @@ export default function App() {
   }
   const receberVarios = (f: File[]) => { setFila(f.slice(1)); receber(f[0]) }
   const digitar = (t: string) => {
-    if (t.length > 150_000) { try { abrir({ ...VAZIO, arquivo: { ...lerTexto("Dados colados", t), id: crypto.randomUUID() } }) } catch (e) { falha(e, "Não reconheci o texto colado") } return }
+    if (t.length > 150_000) { try { abrir({ ...VAZIO, arquivo: { ...lerTexto(COLADO, t), id: crypto.randomUUID() } }) } catch (e) { falha(e, "Não reconheci o texto colado") } return }
     if (!t && dados.texto) setPilha((l) => [...l.slice(-3), dados])
     // o que foi digitado na tabela continua valendo nas linhas que não mudaram
     const antes = dados.texto.split(/\r?\n/), agora = t.split(/\r?\n/), aj = Object.entries(dados.ajustes[0] ?? {}).flatMap(([n, a]) => { const l = antes[+n - 1], k = agora[+n - 1] === l ? +n - 1 : agora.indexOf(l); return l && k >= 0 ? [[k + 1, a]] : [] })
@@ -136,13 +140,13 @@ export default function App() {
   }
   const colarSolto = (t: string) => {
     t = semSobra(t)
-    try { const a = lerTexto("Dados colados", t); abrir(t.length > 150_000 ? { ...VAZIO, arquivo: { ...a, id: crypto.randomUUID() } } : { ...VAZIO, texto: t }) }
+    try { const a = lerTexto(COLADO, t); abrir(t.length > 150_000 ? { ...VAZIO, arquivo: { ...a, id: crypto.randomUUID() } } : { ...VAZIO, texto: t }) }
     catch {
       // só datas ou só valores, com linhas esperando por eles: completa a tabela
       const l = t.trimEnd().split(/\r?\n/).map((s) => s.trim()), so = (f: (s: string) => unknown) => l.every((s) => !s || f(s) != null)
       const c: Campo | "" = so(lerData) ? "I" : so((s) => lerValor(s)) ? "V" : "", alvo = c && ruins.find((r) => r.erro === (c === "I" ? "ini" : "valor"))
       if (c && alvo) return editar.varios(alvo.n0, c, l)
-      falha(Error("Cada linha precisa de uma data e de um valor, assim: 03/11/2022 e 3.199,90."), "Não reconheci o texto colado")
+      falha(Error(/#{4}/.test(t) ? "O Excel copiou #### porque a coluna está estreita. Alargue a coluna lá e copie de novo." : "Cada linha precisa de uma data e de um valor, assim: 03/11/2022 e 3.199,90."), "Não reconheci o texto colado")
     }
   }
   const trocaAba = (i: number) => { setFeito(""); chegar.current = true; setRecibo(null); setFiltro(""); setBusca(""); setDados({ ...dados, arquivo: { ...dados.arquivo!, aba: i, linhas: dados.arquivo!.plan!.ler(i) } }) }
@@ -252,18 +256,18 @@ export default function App() {
     const t = col.D.map((_, i) => { const v = m.get(i + col.pula + 1); return v !== undefined ? num(v / 100, 2, false) : "" }), vagos = calc.totais.filter((t) => !t.bate).map((t) => t.n0)
     const fH = plan?.formulas(aba, destino), somasH = fH && calc.totais.some((t) => t.bate && fH.has(t.n0)) ? lista(calc.totais.filter((t) => t.bate && fH.has(t.n0)).map((t) => letra(destino) + t.n0), 3) : ""
     // Texto colado: a coluna sai com as mesmas linhas do que foi copiado, título incluído, para cair no lugar certo
-    if (!arquivo) t.unshift(...Array.from({ length: col.pula }, (_, i) => (col.cab && i === col.pula - 1 ? "Valor corrigido" : "")))
+    if (colado) t.unshift(...Array.from({ length: col.pula }, (_, i) => (col.cab && i === col.pula - 1 ? "Valor corrigido" : "")))
     try { await navigator.clipboard.writeText(t.join("\r\n")) } catch { throw Error("O navegador não deixou copiar. Baixe o arquivo no lugar.") }
-    avisar(`Coluna ${plan && plan.abas.length > 1 ? `da aba ${plan.abas[aba]} ` : ""}copiada. Cole ${arquivo ? `em ${letra(destino)}${col.pula + 1}` : `na mesma linha de onde você copiou os dados${col.pula ? ", com o título" : ""}`}.${calc.totais.length > vagos.length ? ` Os totais foram junto, já somados${somasH ? `, e tomam o lugar das fórmulas de ${somasH}` : ""}.` : ""}${vagos.length ? ` ${vagos.length > 1 ? "As linhas" : "A linha"} ${lista(vagos)}, de total, ${vagos.length > 1 ? "vão" : "vai"} em branco.` : ""}${branco(ruins)}${parcial(calc)}`)
+    avisar(`Coluna ${plan && plan.abas.length > 1 ? `da aba ${plan.abas[aba]} ` : ""}copiada. Cole ${!colado ? `em ${letra(destino)}${col.pula + 1}` : `na mesma linha de onde você copiou os dados${col.pula ? ", com o título" : ""}`}.${calc.totais.length > vagos.length ? ` Os totais foram junto, já somados${somasH ? `, e tomam o lugar das fórmulas de ${somasH}` : ""}.` : ""}${vagos.length ? ` ${vagos.length > 1 ? "As linhas" : "A linha"} ${lista(vagos)}, de total, ${vagos.length > 1 ? "vão" : "vai"} em branco.` : ""}${branco(ruins)}${parcial(calc)}`)
   }, false)
-  const principal = plan ? baixarPlanilha : arquivo ? baixarCsv : copiarColuna, rotuloBaixar = plan ? "Baixar planilha" : arquivo ? "Baixar CSV" : "Copiar corrigidos"
+  const principal = plan ? baixarPlanilha : colado ? copiarColuna : baixarCsv, rotuloBaixar = plan ? "Baixar planilha" : !colado ? "Baixar CSV" : "Copiar corrigidos"
   const ic = (nome: string, normal: ReactNode) => (ok === nome ? <CheckIcon className="feito" /> : normal)
-  const icone = ocupado ? <Spinner /> : arquivo ? ic(plan ? "baixarPlanilha" : "baixarCsv", <DownloadIcon />) : ic("copiarColuna", <ClipboardCopyIcon />)
+  const icone = ocupado ? <Spinner /> : !colado ? ic(plan ? "baixarPlanilha" : "baixarCsv", <DownloadIcon />) : ic("copiarColuna", <ClipboardCopyIcon />)
 
   // ---- efeitos
   useEffect(() => { if (!semLeitura) return; const t = setTimeout(() => setParou(true), 900); return () => clearTimeout(t) }, [semLeitura, dados.texto])
   const linhasRef = useRef(0); linhasRef.current = linhas.length
-  const acoes = useRef({ receber, receberVarios, principal: arquivo ? principal : baixarColado, podeBaixar, colarSolto, aberto: temAlgo, semLeitura, andar }); acoes.current = { receber, receberVarios, principal: arquivo ? principal : baixarColado, podeBaixar, colarSolto, aberto: temAlgo, semLeitura, andar }
+  const acoes = useRef({ receber, receberVarios, principal: colado ? (arquivo ? baixarCsv : baixarColado) : principal, podeBaixar, colarSolto, aberto: temAlgo, semLeitura, andar }); acoes.current = { receber, receberVarios, principal: colado ? (arquivo ? baixarCsv : baixarColado) : principal, podeBaixar, colarSolto, aberto: temAlgo, semLeitura, andar }
   useEffect(() => { // colar, soltar e atalhos em qualquer ponto da tela
     const editavel = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA)$/.test(t.tagName))
     const colar = (e: ClipboardEvent) => {
@@ -388,7 +392,7 @@ export default function App() {
   const nRuins = ruins.length, preco = reais(calc.c), esc = fonte.escolhas[aba] ?? {}
   const falado = lendo ? "Lendo a planilha" : calculando ? "Calculando" : !trabalhando ? "" : !calc.n ? "Nenhuma linha pôde ser corrigida." : `Total corrigido: ${reais(calc.c)}. Era ${reais(calc.o)}.${nRuins ? ` ${pl(nRuins, "linha ficou", "linhas ficaram")} de fora.` : ""}`
   // O que o app escolheu sozinho, numa frase
-  const resumo = trabalhando && mostraCol && !problema && <>Data {onde} {nomeCol(sel.I)}, valor {onde} {nomeCol(sel.V)}.{sel.F >= 0 && <> Data final em {nomeCol(sel.F)}.</>}{arquivo && <> O corrigido vai para {sel.H === NOVA ? <>uma coluna nova, <b>{letra(destino)}</b></> : nomeCol(sel.H)}{calc.ocupadas > 0 && !calc.texto && ", no lugar do que está lá"}.</>}{sel.M > 0 && <> Datas lidas como <b>mês/dia</b>.</>}{nOcultas > 0 && ` Inclui ${pl(nOcultas, "linha oculta", "linhas ocultas")} no Excel.`}</>
+  const resumo = trabalhando && mostraCol && !problema && <>Data {onde} {nomeCol(sel.I)}, valor {onde} {nomeCol(sel.V)}.{sel.F >= 0 && <> Data final em {nomeCol(sel.F)}.</>}{!colado && <> O corrigido vai para {sel.H === NOVA ? <>uma coluna nova, <b>{letra(destino)}</b></> : nomeCol(sel.H)}{calc.ocupadas > 0 && !calc.texto && ", no lugar do que está lá"}.</>}{sel.M > 0 && <> Datas lidas como <b>mês/dia</b>.</>}{nOcultas > 0 && ` Inclui ${pl(nOcultas, "linha oculta", "linhas ocultas")} no Excel.`}</>
 
   // ---- avisos: só o que pede uma decisão ou deixa valor de fora
   const quantas = (e: string) => ruins.filter((l) => l.erro === e).length, soOrdem = nRuins > 0 && quantas("ordem") >= Math.max(...["ini", "valor", "fim", "antes", "depois"].map(quantas))
@@ -424,7 +428,10 @@ export default function App() {
 
       <header className="bg-laranja text-ameixa">
         <div className="mx-auto max-w-3xl px-4 pt-6 pb-8 sm:px-6">
-          <h1 className="font-bold">Correção pelo {ind}</h1>
+          <div className="flex items-center justify-between gap-4">
+            <h1 className="font-bold">Correção pelo {ind}</h1>
+            <Button id="como" variant="faixaLeve" className="-my-2.5 -mr-3 px-3" aria-haspopup="dialog" onPointerEnter={trazAjuda} onFocus={trazAjuda} onClick={() => { setAjuda(true); setUsouAjuda(true) }}><CircleHelpIcon />Como usar</Button>
+          </div>
           <div className="conteudo mt-5 min-h-[11.5rem]">
             {temResultado ? (
               <div className="troca" key="total">
@@ -477,7 +484,7 @@ export default function App() {
               {chave("sp", "Nunca abaixo do original", "No DrCalc, fica ligado.", piso, (v) => mudaRegra([comIni, comFim, v]))}
               {trabalhando && <div className="flex flex-wrap gap-2">
                 <Button variant="outline" disabled={!podeBaixar} onClick={baixarMemoria}>{ic("baixarMemoria", <DownloadIcon />)}Baixar memória de cálculo</Button>
-                {arquivo ? <Button variant="outline" disabled={!podeBaixar} onClick={copiarColuna}>{ic("copiarColuna", <ClipboardCopyIcon />)}Copiar coluna</Button> : <Button variant="outline" disabled={!podeBaixar} onClick={baixarColado}>{ic("baixarColado", <DownloadIcon />)}Baixar CSV</Button>}
+                {!colado ? <Button variant="outline" disabled={!podeBaixar} onClick={copiarColuna}>{ic("copiarColuna", <ClipboardCopyIcon />)}Copiar coluna</Button> : <Button variant="outline" disabled={!podeBaixar} onClick={arquivo ? baixarCsv : baixarColado}>{ic(arquivo ? "baixarCsv" : "baixarColado", <DownloadIcon />)}Baixar CSV</Button>}
               </div>}
               <p className="text-[0.9375rem] text-muted-foreground">Índices de {rot(k0(x))} a {rot(kN(x))}. Fonte: {x.fonte}.{base.falhou && " Sem conexão com o Banco Central agora."} Sem juros, multa ou honorários. Desde 30/08/2024, a Lei 14.905/2024 pode trocar o INPC pelo IPCA: vale o que a sentença mandar.</p>
             </FieldGroup>
@@ -495,7 +502,7 @@ export default function App() {
               if (t.length === cru.length || !t) return
               e.preventDefault()
               if (t.length > 4_000 || !document.execCommand("insertText", false, t)) digitar(c.value.slice(0, c.selectionStart) + t + c.value.slice(c.selectionEnd)) }} onChange={(e) => { const c = e.currentTarget; if (c.value.length - dados.texto.length > 10) setTimeout(() => { c.scrollLeft = 0 }, 30); digitar(c.value) }} />
-          <Surge>{invalido && <FieldError id="txt-e">Não encontrei data e valor neste texto. Cada linha precisa dos dois, assim: 03/11/2022 e 3.199,90.</FieldError>}</Surge>
+          <Surge>{invalido && <FieldError id="txt-e">{/#{4}/.test(dados.texto) ? "O Excel copiou #### porque a coluna está estreita. Alargue a coluna lá e copie de novo." : "Não encontrei data e valor neste texto. Cada linha precisa dos dois, assim: 03/11/2022 e 3.199,90."}</FieldError>}</Surge>
           {!trabalhando && <FieldDescription>Nada sai do seu aparelho.</FieldDescription>}
         </Field>}
 
@@ -513,6 +520,7 @@ export default function App() {
       </main>
 
       <div className="solta pointer-events-none fixed inset-0 z-50 grid place-items-center bg-laranja text-ameixa" data-on={arrasta || undefined} aria-hidden={!arrasta}><p className="flex items-center gap-3 text-3xl font-bold"><FileSpreadsheetIcon className="size-9" />Solte a planilha aqui</p></div>
+      {usouAjuda && <Suspense><Ajuda aberta={ajuda} fecha={() => setAjuda(false)} /></Suspense>}
       <Toaster position="bottom-center" />
     </>
   )

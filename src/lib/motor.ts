@@ -28,7 +28,7 @@ export const lerData=(s:any,md=false):number|null=>lerDia(s,md)?.k??null;
 const EXTENSO=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 export const diaBR=({k,d}:{k:number,d:number})=>`${String(d).padStart(2,'0')}/${String(k%12+1).padStart(2,'0')}/${Math.floor(k/12)}`;
 /** Por que esse texto não é uma data. */
-export function porque(v:string){const m=v.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})$/);
+export function porque(v:string){if(/^#{3,}$/.test(v))return 'O Excel copiou #### porque a coluna está estreita.';const m=v.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})$/);
   if(m&&lerDia(v,true)&&+m[2]>12)return `“${v}” está com o mês antes do dia.`;
   if(m&&(+m[2]<1||+m[2]>12))return `Não existe mês ${m[2]}. A ordem é dia, mês e ano.`;
   if(m)return `${EXTENSO[+m[2]-1]} de ${m[3]} não tem dia ${+m[1]}.`;

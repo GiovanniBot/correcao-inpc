@@ -73,7 +73,7 @@ export function calcular(col: Colunas, sel: Sel, r: Regra, arquivo: boolean, som
     switch (res.erro) {
       case "dupla": motivo = `Pode ser ${diaBR(lido!)} ou ${diaBR(lerDia(a, true)!)}, dependendo da ordem. Escolha no aviso acima da tabela.`; break
       case "ini": motivo = a ? `${porque(a)} ${em(sel.I, n0)}` : `Sem data. ${faz(sel.I, n0)}`; break
-      case "valor": motivo = b ? `“${b}” não é um valor. ${em(sel.V, n0)}` : `Sem valor. ${faz(sel.V, n0)}`; break
+      case "valor": motivo = b ? `${/^#{3,}$/.test(b) ? porque(b) : `“${b}” não é um valor.`} ${em(sel.V, n0)}` : `Sem valor. ${faz(sel.V, n0)}`; break
       case "fim": motivo = F ? `“${F}” não é uma data final. ${em(sel.F, n0)}` : `Sem data final. ${faz(sel.F, n0)}`; break
       case "ordem": motivo = sel.F >= 0 ? `Começa depois da data final, ${rot(f!)}. Digite aqui a data final certa ou corrija ${arquivo ? `${letra(sel.I)}${n0} e ${letra(sel.F)}${n0}` : "as datas"}.` : `Começa depois da data final, ${rot(f!)}. Corrija a data aqui${r.fim < kN(x) ? " ou mude a data final" : ""}.`; break
       case "antes": motivo = `O ${ind} daqui começa em ${rot(k0(x))}, com o Real. Se a data estiver certa, corrija este valor pela tabela do tribunal.`; break

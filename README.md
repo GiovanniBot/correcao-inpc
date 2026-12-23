@@ -8,6 +8,8 @@ Corrige pelo INPC uma planilha inteira de uma vez. React, Tailwind e componentes
 - `npm run build` gera o site em `dist/`, pronto para qualquer hospedagem estática
 - cada push na `main` testa, monta e atualiza o site no GitHub Pages
 
+O guia “Como usar” fica em `src/components/ajuda.tsx` e só é carregado quando alguém abre.
+
 Os índices ficam em `src/lib/motor.ts`, no objeto `INDICES`. Publicado como site, o app busca os meses novos do INPC no Banco Central (série 188).
 
 ## Componentes
