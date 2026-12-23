@@ -12,11 +12,11 @@ async function json(url, busca, espera) {
     const r = await busca(url, { headers: { accept: "application/json", "user-agent": "correcao-inpc" }, signal: AbortSignal.timeout(30_000) })
     if (!r.ok) throw Error(`HTTP ${r.status}`)
     return await r.json()
-  } catch (e) { if (i === 4) throw Error(`${new URL(url).host} não respondeu: ${e.message}`); await new Promise((ok) => setTimeout(ok, i * espera)) }
+  } catch (e) { if (i === 7) throw Error(`${new URL(url).host} não respondeu: ${e.message}${e.cause?.code ? ` (${e.cause.code})` : ""}`); await new Promise((ok) => setTimeout(ok, i * espera)) }
 }
 
 /** Compara a série gravada com as duas fontes e devolve os meses novos. Qualquer divergência para tudo. */
-export async function novos(s, gravada, { busca = fetch, hoje = new Date(), espera = 5000 } = {}) {
+export async function novos(s, gravada, { busca = fetch, hoje = new Date(), espera = 10_000 } = {}) {
   const bc = await json(`https://api.bcb.gov.br/dados/serie/bcdata.sgs.${s.sgs}/dados?formato=json&dataInicial=01/${String((s.inicio % 12) + 1).padStart(2, "0")}/${Math.floor(s.inicio / 12)}&dataFinal=31/12/${hoje.getFullYear()}`, busca, espera)
   if (!Array.isArray(bc) || bc.length < gravada.length) throw Error(`O Banco Central devolveu ${bc?.length ?? "nada"}, e já temos ${gravada.length} meses.`)
   bc.forEach((r, i) => { const [, m, a] = r.data.split("/").map(Number); if (a * 12 + m - 1 !== s.inicio + i) throw Error(`Falta ou sobra mês no Banco Central: esperava ${rot(s.inicio + i)}, veio ${r.data}.`) })

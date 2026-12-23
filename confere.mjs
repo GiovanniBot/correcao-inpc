@@ -18,7 +18,7 @@ async function json(url, { busca, espera }) {
     const r = await busca(url, { headers: { accept: "application/json", "user-agent": AGENTE }, signal: AbortSignal.timeout(60_000) })
     if (!r.ok) throw Error(`HTTP ${r.status}`)
     return await r.json()
-  } catch (e) { if (i === 4) throw new SemFonte(`${new URL(url).host} não respondeu: ${e.message}`); await new Promise((ok) => setTimeout(ok, i * espera)) }
+  } catch (e) { if (i === 7) throw new SemFonte(`${new URL(url).host} não respondeu: ${e.message}${e.cause?.code ? ` (${e.cause.code})` : ""}`); await new Promise((ok) => setTimeout(ok, i * espera)) }
 }
 /** Sorteio que se repete com a mesma semente. */
 const sorteio = (s) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
@@ -36,7 +36,7 @@ async function calculadora(sgs, nome, a, b, c, { busca }) {
   return { fator7: BigInt(f[1]) * 10_000_000n + BigInt(f[2].slice(0, 7)), corr: Number(v[1].replace(/\./g, "") + v[2]) }
 }
 
-export async function confere(nome, x, { semente, busca = fetch, espera = 5000, pausa = 1000, porPeriodo = POR_PERIODO, consultas = CONSULTAS, dia = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }) }) {
+export async function confere(nome, x, { semente, busca = fetch, espera = 10_000, pausa = 1000, porPeriodo = POR_PERIODO, consultas = CONSULTAS, dia = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }) }) {
   const o = { busca, espera }, ini = k0(x), fim = kN(x), n = x.v.length, r = sorteio(semente), fora = []
   const difere = (id, t) => { if (fora.filter((f) => f.id === id).length < 20) fora.push({ id, t }) }
   const bc = new Map((await json(`https://api.bcb.gov.br/dados/serie/bcdata.sgs.${x.sgs}/dados?formato=json&dataInicial=01/${m2(ini)}/${ano(ini)}&dataFinal=01/${m2(fim)}/${ano(fim)}`, o)).map((l) => { const [, m, a] = l.data.split("/").map(Number); return [a * 12 + m - 1, cent(l.valor)] }))
