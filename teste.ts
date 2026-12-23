@@ -73,3 +73,29 @@ A.deepEqual((await novos(s,v,fontes([...v,37],v))).chegou,[]); // falta no IBGE:
 await A.rejects(novos(s,v,fontes([...v,37],[...v,38])),/diverge/);await A.rejects(novos(s,v,fontes([...v.slice(0,100),999,...v.slice(101)])),/mudou/);await A.rejects(novos(s,v,fontes([...v,812])),/alto demais/);
 await A.rejects(novos(s,v,{...fontes(v),hoje:new Date(2027,0,20)}),/não saiu/);await A.rejects(novos(s,v,{...fontes(v),busca:async()=>({ok:false,status:503})}),/não respondeu/);
 const t2=grava(texto,s,[...v,37,-5]);A(/\/\* 2026 \*\/ [^\n]*, 41, 37,\n  \/\* 2027 \*\/ -5,\n\]/.test(t2),t2.slice(-200));console.log('rotina dos índices ok');}
+
+{ // segurança e arquivos fora do padrão
+const {lerFolha,compartilhados}=await import('./src/lib/folha.ts'),{csvPreenchido}=await import('./src/lib/baixar.ts'),{calcular,selecao}=await import('./src/lib/calculo.ts');
+const cx={comp:['Data','Valor','1.500,00'],datas:[false,true],d1904:false},ws=(d:string,a='')=>`<worksheet>${a}<sheetData>${d}</sheetData></worksheet>`,le=(s:string)=>lerFolha(s,cx).L,rapido=(f:()=>void)=>{const t=performance.now();try{f()}catch{}const ms=performance.now()-t;A(ms<1500,`lento: ${ms}`)};
+const linha='<row r="1"><c r="A1" s="1"><v>44868</v></c><c r="B1"><v>1000</v></c></row>';
+A.deepEqual(le(ws(linha)),[['03/11/2022','1000']]);
+A.deepEqual(le(ws("<row r='1'><c r='A1' s='1'><v>44868</v></c><c r='B1' t='s'><v>2</v></c></row>")),[['03/11/2022','1.500,00']]); // aspas simples
+A.deepEqual(le(ws('<row r="1"><c\n r = "A1"\n s="1"><v>44868</v></c></row>')),[['03/11/2022']]);
+for(const ruim of[ws(linha+'<!--<row r="1"><c r="B1"><v>9000</v></c></row>-->'),ws('<![CDATA['+linha+']]>'),ws(linha)+'<sheetData><c r="B1"><v>9</v></c></sheetData>',ws(linha+'</c>'),ws('<row r="999999999"><c r="A999999999"><v>1</v></c></row>'),ws('<row r="1"><c r="ZZZZZ1"><v>1</v></c></row>')])A.throws(()=>le(ruim),/formato/,ruim.slice(0,60));
+A.deepEqual(lerFolha(ws(linha)+'<extLst><c r="B1"><v>9000</v></c></extLst>',cx).L,[['03/11/2022','1000']]); // fora da tabela não conta
+A.deepEqual([...lerFolha(ws(linha,'<cols><col min="2" max="3" hidden="1" width="9"/></cols>'),cx).colOcultas],[1,2]);
+A.throws(()=>compartilhados('<sst><!--x--><si><t>a</t></si></sst>'));
+for(const s of['</c>'.repeat(6e5),'<c>'.repeat(6e5),'<row>'.repeat(4e5),'<c r="A1" t="inlineStr"><is><tx</c>','<c r="A1" t="inlineStr"><is>'+'<rPh>'.repeat(2e5)+'</is></c>'])rapido(()=>le(ws(s)));
+rapido(()=>compartilhados('<sst><si><t>a</t></si><si'));rapido(()=>M.colunas(M.tabela('Data;'+'valor'.repeat(72000)+'\n03/11/2022;10,00')));
+const k9=M.colunas(M.tabela('Data;Valor\n03/11/2022;10,00\nTotal;10,00')),t9=performance.now();calcular(k9,selecao(k9),{x,ind:'INPC',fim:d('12/2026')!,comIni:true,comFim:false,piso:true},true,new Map([[3,'SUM(B2:B99999999999999)']]),{});A(performance.now()-t9<500);
+const us=M.colunas(M.tabela('Date,Amount\n2022-11-03,"1,234"\n2022-11-04,"25,000"')),cu=calcular(us,selecao(us),{x,ind:'INPC',fim:d('12/2026')!,comIni:true,comFim:false,piso:true},true,null,{});A.deepEqual(cu.linhas.map(l=>l.orig),[123400,2500000]);
+A(!M.milharUS(['1.234','2.500'])&&!M.milharUS(['1,234','3.199,90'])&&M.milharUS(['1,234.50']));
+A.equal(M.separador('Data;Valor;Obs\n03/11/2022;10,00;a\tb'),';');A.equal(M.separador('a\tb;c\n1\t2'),'\t');
+const arq=(t:string)=>{const L=M.tabela(t),k=M.colunas(L),s=selecao(k);return csvPreenchido({nome:'a.csv',aba:0,linhas:L,sep:';'} as any,calcular(k,s,{x,ind:'INPC',fim:d('12/2026')!,comIni:true,comFim:false,piso:true},true,null,{}),k,s,k.nome.length,{})};
+const sai=arq('Data;Valor;Obs;Tel\n03/11/2022;-10,00; =HYPERLINK("http://x");+55 71 99999-0000\n04/11/2022;5,00;@SUM(1);-');A(sai.includes(`"'=HYPERLINK(""http://x"")"`)&&sai.includes("'@SUM(1)")&&sai.includes(';+55 71 99999-0000;')&&sai.includes(';-10,00;')&&/;-;/.test(sai),sai);
+console.log('segurança ok');}
+{ // meses novos na página: só encerrados, no formato certo, até 5% e iguais nas duas fontes
+const {mesesNovos}=await import('./src/lib/indices.ts'),u=M.kN(x),hoje=new Date(Math.floor((u+3)/12),(u+3)%12,15),dia=(k:number)=>`01/${String(k%12+1).padStart(2,'0')}/${Math.floor(k/12)}`,per=(k:number)=>`${Math.floor(k/12)}${String(k%12+1).padStart(2,'0')}`,real=globalThis.fetch;
+const com=async(bc:string[],ib=bc,q=hoje)=>{globalThis.fetch=(async(url:string)=>({ok:true,json:async()=>url.includes('bcb')?[{data:dia(u),valor:'0.41'},...bc.map((v,i)=>({data:dia(u+1+i),valor:v}))]:[{resultados:[{series:[{serie:Object.fromEntries(ib.map((v,i)=>[per(u+1+i),v]))}]}]}]})) as any;try{return await mesesNovos(x,q)}finally{globalThis.fetch=real}};
+A.deepEqual(await com(['0.37','-0.05']),[37,-5]);A.deepEqual(await com(['0.1','0.2','0.3','0.4']),[10,20]); // o mês corrente e os futuros não entram
+A.deepEqual(await com(['0.37','0.10'],['0.37']),[37]);for(const [b,i] of[[['50.00']],[['0,41']],[['41']],[['0.37'],['0.38']],[['0.37abc']],[['1e1']]] as any)await A.rejects(com(b,i),undefined,String(b));console.log('meses novos ok');}

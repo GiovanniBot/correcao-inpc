@@ -27,3 +27,13 @@ O fator não é arredondado antes de multiplicar, só o resultado em centavos, e
 ## Leitura do Excel
 
 `src/lib/zip.ts` e `src/lib/folha.ts` leem o arquivo sem montar a árvore XML e sem biblioteca: abas com um milhão de linhas vazias formatadas não travam. Ao salvar, só as abas alteradas são reescritas; o resto é copiado como veio.
+
+## Segurança
+
+- A planilha nunca é guardada nem enviada: recarregou ou fechou a página, ela some.
+- A página tem uma CSP (em `prerender.mjs`): só roda script do próprio site e só fala com o Banco Central e o IBGE.
+- O índice novo só entra se o mês já acabou, se estiver no formato certo, dentro de 5% e igual nas duas fontes. Vale para a rotina mensal e para a página.
+- Arquivo fora do padrão do Excel é recusado, para nunca corrigir um número diferente do que a planilha mostra.
+- No GitHub, nenhum fluxo roda por pull request. O que grava na `main` não instala pacotes, o que instala pacotes não pode gravar, e as actions estão fixadas por código.
+
+Quem encontrar uma falha pode abrir uma issue sem dados reais de processos.

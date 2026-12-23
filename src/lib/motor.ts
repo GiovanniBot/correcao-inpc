@@ -1,10 +1,10 @@
 import {INPC} from "./series.ts";
-export type Indice={nome:string;sgs:number;ano:number;mes:number;fonte:string;v:number[]};
+export type Indice={nome:string;sgs:number;sidra:[tabela:number,variavel:number];ano:number;mes:number;fonte:string;v:number[]};
 export type Colunas={D:string[][];nome:string[];V:number;I:number;F:number;T:number;H:number;pula:number;cab:boolean;qd:number[];qv:number[];outrasI:number[];outrasV:number[];certoV:boolean;qm:number[];qb:number[]};
 export type Resultado={erro?:'dupla'|'ini'|'valor'|'fim'|'ordem'|'antes'|'depois';fator?:number;a?:number;b?:number;n?:number;orig?:number;corr?:number;piso?:boolean};
 // Para incluir outro índice, acrescente um item: ano e mês da primeira variação e a lista mensal de series.ts. Inclua também em atualiza.mjs.
 export const INDICES: Record<string, Indice> = {
-INPC:{nome:'INPC (IBGE)',sgs:188,ano:1994,mes:7,fonte:'IBGE, tabela 1736 do Sidra, conferida com a série 188 do Banco Central',v:INPC}
+INPC:{nome:'INPC (IBGE)',sgs:188,sidra:[1736,44],ano:1994,mes:7,fonte:'IBGE, tabela 1736 do Sidra, conferida com a série 188 do Banco Central',v:INPC}
 };
 export const EM_BREVE=['IPCA','IPCA-E','IGP-M','Selic'];
 export const MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
@@ -64,9 +64,14 @@ export const mesAntes=(s:string)=>/^\s*(0?[1-9]|1[0-2])[\/.-](1[3-9]|2\d|3[01])[
 const ehData=(s:any)=>lerData(s)!=null||mesAntes(String(s??''));
 /** Linha de total da planilha: não é um valor a corrigir. */
 export const ehTotal=(r:string[])=>r.some(c=>c.length<45&&/^((valor|vlr\.?|soma)\s+)?(sub-?\s?)?tota(l|is)(?!\p{L})|^soma(?!\p{L})/iu.test(c));
+/** O separador é o que aparece em mais linhas do começo: um tab perdido dentro de uma célula não conta. */
+export function separador(t:string):'\t'|';'|','{const l=t.slice(0,50_000).split('\n').filter(x=>x.trim()).slice(0,30),n=(s:string)=>l.filter(x=>x.includes(s)).length,tb=n('\t'),pv=n(';');
+  return tb&&tb>=pv?'\t':pv?';':','}
+/** 1,234 e 25,000 sem centavos, e nenhum valor à brasileira na coluna: a vírgula é de milhar. */
+export const milharUS=(v:string[])=>v.some(s=>/\d,\d{3}\.\d/.test(s))||(v.some(s=>/^\D*[1-9]\d{0,2}(,\d{3})+\D*$/.test(s))&&!v.some(s=>/,\d{1,2}\D*$|\d\.\d{3}\D*$/.test(s)));
 export function tabela(t:string):string[][]{ // texto -> linhas de células
   t=semSobra(t).replace(/^\ufeff/,'').replace(/^sep=.\r?\n/i,'');
-  if(t.includes('\t'))return csv(t,'\t');if(t.includes(';'))return csv(t,';');
+  const sep=separador(t);if(sep!==',')return csv(t,sep);
   const v=csv(t,','),bom=v.filter(r=>r.length>1&&r.some(c=>ehData(c))&&r.some(c=>!ehData(c)&&lerValor(c)!=null));
   const uteis=v.filter(cheia),n=uteis[0]?.length,iguais=uteis.every(r=>r.length===n);
   if(bom.length&&(bom.length>=uteis.length-1||iguais)){
@@ -96,7 +101,7 @@ function detecta(L:string[][]):Colunas{ // descobre cabeçalho e o papel de cada
     hd=q;break}
   const cab=hd>=0&&cheia(L[hd])?L[hd]:null;if(cab)p=hd+1;const D=L.slice(p),cheias=D.filter(cheia);
   const nome=[...Array(n)].map((_,i)=>cab?.[i]||'Coluna '+(i+1));
-  const tem=(i:number,re:RegExp)=>!!cab&&re.test(cab[i]||'');
+  const curto=cab?.map(c=>c.slice(0,200)),tem=(i:number,re:RegExp)=>!!curto&&re.test(curto[i]||'');
   // Uma passada só: datas, valores, mês antes do dia, dia maior que 12 e células cheias de cada coluna
   const zeros=()=>Array<number>(n).fill(0),qd=zeros(),qv=zeros(),qm=zeros(),qb=zeros(),ch=zeros();
   for(const r of cheias)for(let i=0;i<r.length;i++){const c=r[i];if(!c)continue;ch[i]++;if(c.length>40||!/\d/.test(c))continue;

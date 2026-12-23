@@ -21,22 +21,29 @@ export function lerZip(buf: ArrayBuffer): Zip {
   }
   return z
 }
+/** Descompacta aos pedaços. Para se sair mais do que o arquivo declara, ou mais do que uma planilha de verdade tem. */
+async function* abre(e: Entrada) {
+  if (e.tam > 700_000_000) throw Error("grande")
+  const r = new Blob([e.dados as BlobPart]).stream().pipeThrough(new DecompressionStream("deflate-raw") as ReadableWritablePair<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>).getReader(); let n = 0
+  try { for (;;) { const { done, value } = await r.read(); if (done) return; n += value.length; if (n > e.tam) throw Error("zip"); yield value } } finally { r.cancel().catch(() => {}) }
+}
 export async function textoDe(z: Zip, nome: string): Promise<string | null> {
   const e = z.get(nome); if (!e) return null
-  return e.metodo === 0 ? new TextDecoder().decode(e.dados) : passa(e.dados, new DecompressionStream("deflate-raw")).text()
+  if (e.metodo === 0) return new TextDecoder().decode(e.dados)
+  let t = ""; const d = new TextDecoder(); for await (const p of abre(e)) t += d.decode(p, { stream: true }); return t + d.decode()
 }
 
 /** Texto de uma aba até a última célula preenchida. Lê aos pedaços: a tela não trava, e o fim vazio é descartado. */
 export async function textoUtil(z: Zip, nome: string): Promise<string | null> {
   const e = z.get(nome); if (!e || e.metodo === 0 || e.tam < 3_000_000) return textoDe(z, nome)
-  const r = new Blob([e.dados as BlobPart]).stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader(), d = new TextDecoder()
+  const d = new TextDecoder()
   let util: string[] = [], vazio: string[] = [], rabo = "", folga = performance.now()
-  for (;;) {
-    const { done, value } = await r.read(), p = value ? d.decode(value, { stream: true }) : ""
+  for await (const value of abre(e)) {
+    const p = d.decode(value, { stream: true })
     if (p) { vazio.push(p); if (/<\/(\w+:)?c>/.test(rabo + p)) { for (const v of vazio) util.push(v); vazio = [] } rabo = p.slice(-24) }
-    if (done) return util.join("") + (vazio[0] ?? "")
     if (performance.now() - folga > 12) { await new Promise((ok) => setTimeout(ok, 0)); folga = performance.now() }
   }
+  return util.join("") + (vazio[0] ?? "")
 }
 
 const TAB = new Uint32Array(256).map((_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0 })

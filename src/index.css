@@ -98,6 +98,4 @@
 .solta[data-on] { opacity: 1; visibility: visible; } .solta[data-on] > * { transform: none; }
 /* Rolagem muito rápida mostra as linhas da tabela, não um branco */
 .vao { background: repeating-linear-gradient(to bottom, transparent 0 48px, var(--border) 48px 49px); }
-/* Ao recarregar com trabalho guardado, espera ele voltar em vez de mostrar a tela vazia e trocar */
-[data-volta] main, [data-volta] .conteudo { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

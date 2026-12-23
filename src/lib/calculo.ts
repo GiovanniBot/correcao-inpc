@@ -1,4 +1,4 @@
-import { corrigir, ehTotal, k0, kN, diaBR, lerDia, lerValor, mesAntes, num, porque, reais, rot, type Colunas, type Indice, type Resultado } from "@/lib/motor"
+import { corrigir, ehTotal, k0, kN, diaBR, lerDia, lerValor, mesAntes, milharUS, num, porque, reais, rot, type Colunas, type Indice, type Resultado } from "@/lib/motor"
 
 /** M: ordem das datas em texto. 0 dia/mês, 1 mês/dia, 2 só inverte as que não cabem em dia/mês, -1 em dúvida. T: coluna de descrição. */
 export type Sel = { V: number; I: number; F: number; H: number; T: number; M: number }
@@ -33,8 +33,9 @@ const VAZIO: Calculo = { linhas: [], ruins: [], totais: [], textos: [], ignorada
 export function calcular(col: Colunas, sel: Sel, r: Regra, arquivo: boolean, somas: Map<number, string> | null, brutos: Ajustes = {}, semConta?: Set<string>): Calculo {
   if (sel.I < 0 || sel.V < 0) return VAZIO
   const ajustes = validos(brutos, sel), { x, ind, comIni, comFim, piso } = r, t: Calculo = { ...VAZIO, linhas: [], ruins: [], totais: [], textos: [], ignoradas: [], formulas: [] }
+  const fim = col.D.length + col.pula // última linha: soma até B1048576 não precisa passar daqui
   let soma = 0, quantos = 0, h = 7, segV = 0, segC = 0
-  const us = col.D.some((l) => /\d,\d{3}\.\d/.test(l[sel.V] ?? ""))
+  const us = milharUS(col.D.map((l) => l[sel.V] ?? ""))
   const porLinha = new Map<number, number>() // corrigido de cada linha e total, para refazer as somas
   const tots = new Set<number>(), le = (s: string, digitada: boolean) => (digitada || sel.M <= 0 ? lerDia(s) : sel.M === 1 ? lerDia(s, true) : lerDia(s) ?? lerDia(s, true))
   const duvida = (s: string) => { const m = sel.M < 0 && s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.]\d/); return !!m && +m[1] <= 12 && +m[2] <= 12 && +m[1] !== +m[2] }
@@ -52,11 +53,11 @@ export function calcular(col: Colunas, sel: Sel, r: Regra, arquivo: boolean, som
       // Total conhecido: fórmula de soma, ou número igual à soma geral ou à do bloco
       const f = conta?.match(/^(SUM\(|SUBTOTAL\((?:10)?9,)[A-Z]+(\d+):[A-Z]+(\d+)\)$/i)
       let c = igual(soma) ? t.c : igual(segV) ? segC : null
-      if (f) { c = 0; for (let k = +f[2]; k <= +f[3]; k++) if (/^SUM\(/i.test(f[1]) || !tots.has(k)) c += porLinha.get(k) ?? 0 }
+      if (f) { c = 0; for (let k = +f[2]; k <= Math.min(+f[3], fim); k++) if (/^SUM\(/i.test(f[1]) || !tots.has(k)) c += porLinha.get(k) ?? 0 }
       else if (conta) {
         // C6+C10 ou SUM(C6;C10): soma de subtotais
         const L = letra(sel.V), p = conta.replace(/\bSUM\(|\)/gi, "").split(/[+,;]/).map((x) => x.trim().match(new RegExp(`^${L}(\\d+)(?::${L}(\\d+))?$`)))
-        if (p.every(Boolean)) { c = 0; for (const m of p) for (let k = +m![1]; k <= +(m![2] ?? m![1]); k++) c += porLinha.get(k) ?? 0 }
+        if (p.every(Boolean)) { c = 0; for (const m of p) for (let k = +m![1]; k <= Math.min(+(m![2] ?? m![1]), fim); k++) c += porLinha.get(k) ?? 0 }
       }
       if (c != null) porLinha.set(n0, c)
       tots.add(n0); segV = segC = 0

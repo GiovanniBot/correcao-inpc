@@ -26,12 +26,13 @@ function soltaFormulas(doc: Document, col: number) {
 /** Refaz o resultado guardado das somas da coluna, para a prévia já mostrar o total certo. */
 function refazTotais(doc: Document, L: string) {
   const cel = new Map(todos(doc, "c").map((c) => [c.getAttribute("r"), c]))
+  let fim = 0; for (const r of todos(doc, "row")) fim = Math.max(fim, +(r.getAttribute("r") ?? 0)) // SUM(B2:B1048576) para na última linha que existe
   const tocada = (f: string) => new RegExp(`\\b${L}(\\d|:${L}\\b)`).test(f.replace(/\$/g, ""))
   for (const c of cel.values()) {
     const f = filhos(c, "f")[0]?.textContent; if (!f || !tocada(f)) continue
     filhos(c, "v").forEach((v) => v.remove())
     const m = f.replace(/\$/g, "").match(new RegExp(`^(?:SUM\\(|SUBTOTAL\\((?:10)?9,)${L}(\\d+):${L}(\\d+)\\)$`, "i")); if (!m) continue
-    let s = 0; for (let n = +m[1]; n <= +m[2]; n++) { const k = cel.get(L + n); if (k && !filhos(k, "f").length && !k.hasAttribute("t")) s += Math.round(+(filhos(k, "v")[0]?.textContent ?? 0) * 100) }
+    let s = 0; for (let n = +m[1]; n <= Math.min(+m[2], fim); n++) { const k = cel.get(L + n); if (k && !filhos(k, "f").length && !k.hasAttribute("t")) s += Math.round(+(filhos(k, "v")[0]?.textContent ?? 0) * 100) }
     c.removeAttribute("t"); const v = cria(doc, "v"); v.textContent = (s / 100).toFixed(2); c.append(v)
   }
   // Quem depende de um total refeito também perde o resultado antigo
@@ -58,6 +59,8 @@ export type Planilha = {
   numericas(aba: number): number[]
   /** Linhas escondidas no Excel. */
   ocultas(aba: number): Set<number>
+  /** Colunas escondidas no Excel. */
+  colOcultas(aba: number): Set<number>
   /** Linhas em que a coluna traz qualquer fórmula. */
   formulas(aba: number, col: number): Set<number>
   preencher(partes: Preenchimento[]): Promise<Uint8Array>
@@ -106,6 +109,7 @@ export async function abrir(buf: ArrayBuffer): Promise<Planilha> {
     semConta: (aba) => lidas[aba].semConta,
     numericas: (aba) => lidas[aba].numericas,
     ocultas: (aba) => lidas[aba].ocultas,
+    colOcultas: (aba) => lidas[aba].colOcultas,
     formulas: (aba, col) => new Set(daColuna(lidas[aba].formulas.keys(), col)),
     async preencher(partes) {
       const saida = new Map(z)

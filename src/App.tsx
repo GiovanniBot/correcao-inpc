@@ -21,7 +21,8 @@ import { lerArquivo, lerTexto, type Arquivo } from "@/lib/arquivo"
 import { csvPreenchido, salvar } from "@/lib/baixar"
 import { NOVA, calcular, causas, letra, lista, selecao, validos, type Ajustes, type Linha, type Sel } from "@/lib/calculo"
 import { EM_BREVE, INDICES, MES, colunas, k0, kN, lerData, lerDia, lerValor, limparCache, diaBR, mesAntes, num, reais, rot, semSobra, tabela } from "@/lib/motor"
-import { faxina, guardar, guardarArquivo, guardarRegra, lerArquivoGuardado, lerRegra, recuperar, regraDe, type Guardado, type RegraMeses } from "@/lib/sessao"
+import { apagaAntigos, guardarRegra, lerRegra, type RegraMeses } from "@/lib/sessao"
+import { mesesNovos } from "@/lib/indices"
 import { ListaSurge, Numero, Surge, calma } from "@/components/anima"
 import { cn } from "@/lib/utils"
 
@@ -42,7 +43,6 @@ const noId = (id: string) => setTimeout(() => {
   if (id === "t4") scrollTo({ top: 0 })
 }, 60)
 
-const salvos = new Set<string>() // planilhas já guardadas no banco do navegador
 
 const trazAjuda = () => import("@/components/ajuda"), Ajuda = lazy(trazAjuda) // só carrega quando alguém vai abrir
 
@@ -66,14 +66,13 @@ export default function App() {
   const [arrasta, setArrasta] = useState(false)
   const [recibo, setRecibo] = useState<{ texto: string; ass: string } | null>(null)
   const [filtro, setFiltro] = useState<"" | "erros">("")
-  const [espera, setEspera] = useState<Guardado | null>(null) // recarregou com planilha grande: falta reabrir o arquivo
   const [busca, setBusca] = useState("")
   const [fila, setFila] = useState<File[]>([]) // arquivos soltos juntos: abre um e guarda os outros
   const [ocupado, setOcupado] = useState(false)
   const [feito, setFeito] = useState("") // só para leitor de tela: a volta fica visível em Seus valores
   const hist = useRef<{ antes: Passo[]; depois: Passo[] }>({ antes: [], depois: [] })
 
-  const chegar = useRef<false | true | "quieto">(false) // ao abrir dados novos, leva ao resultado quando ele estiver pronto
+  const chegar = useRef(false) // ao abrir dados novos, leva ao resultado quando ele estiver pronto
   const arq = useRef<HTMLInputElement>(null)
 
   const x = INDICES[ind], maxFim = kN(x) + (comFim ? 0 : 1), fim = Math.min(fimSel ?? maxFim, maxFim)
@@ -117,17 +116,14 @@ export default function App() {
     zera(); if (p) setPilha((l) => [...l.slice(-3), p]); setDados(d); chegar.current = true
     if (p) setFeito(`${nomeDe(p)}. `)
   }
-  function tirar() { const p = dados; zera(); setPilha((l) => [...l.slice(-3), p]); setDados(VAZIO); setFimSel(null); noId("enviar"); setFeito("Tudo limpo."); toast("Tudo limpo", { duration: 10_000, action: { label: "Desfazer", onClick: () => voltarRef.current(p) } }) }
+  function tirar() { const p = dados; zera(); setPilha((l) => [...l.slice(-3), p]); setDados(VAZIO); setFimSel(null); noId("enviar"); setFeito("Tudo limpo."); toast("Tudo limpo", { duration: 10_000, action: { label: "Desfazer", onClick: () => voltarRef.current(p) } }); setTimeout(() => setPilha((l) => l.filter((d) => d !== p)), 10_000) }
   const falha = (e: any, titulo = "Não abri o arquivo") => { setErro({ titulo, texto: (e?.name === "Error" && e.message ? e.message : "Não consegui ler esses dados. Se o arquivo for muito grande, divida em partes.") + (temAlgo ? " O que estava aberto continua aqui." : "") }); setTimeout(() => document.getElementById("falha")?.scrollIntoView({ block: "nearest" }), 60) }
   async function receber(f?: File | null) {
     if (!f) return
     setErro(null); setLendo(f.size > 3_000_000 ? "grande" : f.name)
     try {
-      const buf = await f.arrayBuffer(), e = espera?.perdido?.nome === f.name && espera.perdido.bytes === buf.byteLength ? espera : null; await new Promise((ok) => setTimeout(ok, 30))
-      // mesma planilha de antes de recarregar: volta com o que já tinha sido escolhido e digitado
-      abrir({ ...VAZIO, arquivo: { ...(await lerArquivo(f.name, buf, e?.arquivo?.aba)), bytes: buf.byteLength, id: crypto.randomUUID() }, ...(e && { escolhas: e.escolhas ?? {}, ajustes: (e.ajustes as any) ?? {}, todas: e.todas }) })
-      if (e) setFimSel(e.fimSel ?? null)
-      setEspera(null)
+      const buf = await f.arrayBuffer(); await new Promise((ok) => setTimeout(ok, 30))
+      abrir({ ...VAZIO, arquivo: { ...(await lerArquivo(f.name, buf)), id: crypto.randomUUID() } })
     }
     catch (e) { falha(e) } finally { setLendo("") }
   }
@@ -243,7 +239,7 @@ export default function App() {
   const baixarPlanilha = tenta("baixarPlanilha", async () => {
     const partes = [parte(calc, col, sel, aba)], ditos = [`${plan!.abas.length > 1 ? `Na aba ${plan!.abas[aba]}, coluna` : "Coluna"} ${letra(destino)} preenchida em ${pl(calc.n, "linha", "linhas")}.${branco(ruins)}${parcial(calc)}${semTotal(calc)}${entrou(partes[0].ajustes)}`]
     for (const { i, k, s, c } of mais) { const p = parte(c, k, s, i); partes.push(p); ditos.push(`Na aba ${plan!.abas[i]}, coluna ${letra(p.col)} em ${pl(c.n, "linha", "linhas")}.${branco(c.ruins)}${parcial(c)}${semTotal(c)}${entrou(p.ajustes)}`) }
-    await salvar(`${nomeBase}-corrigida.xlsx`, await plan!.preencher(partes))
+    await salvar(`${nomeBase}-corrigida.${/\.xlsm$/i.test(arquivo!.nome) ? "xlsm" : "xlsx"}`, await plan!.preencher(partes))
     if (outras.length && !fonte.todas) ditos.push(`${outras.length > 1 ? "As abas" : "A aba"} ${outras.map((i) => plan!.abas[i]).join(" e ")} não ${outras.length > 1 ? "foram preenchidas" : "foi preenchida"}. Para incluir, use Opções.`)
     avisar(ditos.join(" "))
   })
@@ -295,63 +291,26 @@ export default function App() {
     const ev: [string, any][] = [["paste", colar], ["keydown", tecla], ["dragenter", entra], ["dragleave", sai], ["dragover", sobre], ["drop", solta]]
     ev.forEach(([k, f]) => addEventListener(k, f)); return () => ev.forEach(([k, f]) => removeEventListener(k, f))
   }, [])
-  // Meses que saíram depois do último gravado em series.ts. O pedido começa no último mês já conhecido, então nunca vem vazio
   async function buscaIndices() {
     let falhou = false, mudou = false, novo = 0; const hoje = new Date()
     if (!claude()) {
       setBuscando(true)
-      for (const i of Object.values(INDICES)) try {
-        const u = kN(i), j = await (await fetch(`https://api.bcb.gov.br/dados/serie/bcdata.sgs.${i.sgs}/dados?formato=json&dataInicial=01/${String((u % 12) + 1).padStart(2, "0")}/${Math.floor(u / 12)}&dataFinal=31/12/${hoje.getFullYear()}`)).json()
-        for (const r of j) { const v = Math.round(parseFloat(r.valor) * 100); if (lerData(r.data) === kN(i) + 1 && Number.isFinite(v)) { i.v.push(v); mudou = true; novo = kN(i) } }
-      } catch { falhou = true }
+      for (const i of Object.values(INDICES)) try { const v = await mesesNovos(i, hoje); if (v.length) { i.v.push(...v); mudou = true; novo = kN(i) } } catch { falhou = true }
       setBuscando(false)
     }
-    if (mudou) { limparCache(); toast.success(`O índice de ${rot(novo)} acabou de chegar do Banco Central. A data final automática passou para ${rot(novo + 1)}.`) }
+    if (mudou) { limparCache(); toast.success(`O índice de ${rot(novo)} acabou de sair. A data final automática passou para ${rot(novo + 1)}.`) }
     if (mudou || falhou || base.falhou) setBase((b) => ({ v: b.v + 1, falhou }))
     // o IBGE divulga por volta do dia 10: a partir do 13, o do mês passado já deveria estar aqui
     setEsperado(hoje.getFullYear() * 12 + hoje.getMonth() - (hoje.getDate() >= 13 ? 1 : 2))
   }
-  const pronto = useRef(false)
-  useEffect(() => { // recupera o trabalho desta aba e, fora do Claude, busca os meses novos do índice
-    const lembrada = lerRegra(); if (lembrada) setRegra(lembrada)
-    faxina()
-    const g = recuperar(), remonta = async (g: Guardado): Promise<Dados | null> => {
-      const a = g.arquivo, d = a?.id ? await lerArquivoGuardado(a.id) : null
-      if (a && d === null) return null
-      if (a?.id) salvos.add(a.id)
-      const arquivo = a && { ...(typeof d === "string" ? lerTexto(a.nome, d) : await lerArquivo(a.nome, d!, a.aba)), id: a.id, bytes: a.bytes }
-      return { texto: g.texto ?? "", arquivo, escolhas: g.escolhas ?? {}, ajustes: (g.ajustes as any) ?? {}, todas: g.todas }
-    };
-    (async () => {
-      if (g) try {
-        const volta = g.texto || g.arquivo ? await remonta(g) : null, regra = regraDe(g.regra); if (regra) setRegra(regra)
-        if (volta) { chegar.current = "quieto"; calma.ate = Infinity; setDados(volta); setFimSel(g.fimSel ?? null); if (g.ind && INDICES[g.ind]) setInd(g.ind); if (g.hist) hist.current = { antes: (g.hist as Passo[]).filter((p) => p.regra), depois: [] } }
-        else if (g.arquivo) setEspera({ ...g, perdido: { nome: g.arquivo.nome, bytes: g.arquivo.bytes ?? 0 } })
-        const p = g.antes && await remonta(g.antes); if (p) setPilha([p])
-      } catch { guardar(null) }
-      pronto.current = true
-      if (chegar.current !== "quieto") delete document.documentElement.dataset.volta
-    })()
-    const t = setTimeout(buscaIndices, 800)
-    return () => clearTimeout(t)
+  useEffect(() => {
+    apagaAntigos(); const lembrada = lerRegra(); if (lembrada) setRegra(lembrada)
+    const t = setTimeout(buscaIndices, 800); return () => clearTimeout(t)
   }, [])
-  useEffect(() => {
-    if (!pronto.current) return
-    const t = setTimeout(async () => {
-      if (!temAlgo) { if (!espera) guardar(null); return }
-      grava()
-      for (const a of [dados.arquivo, passado?.arquivo]) if (a?.id && !salvos.has(a.id) && (await guardarArquivo(a.id, a.buf ?? a.csv!))) salvos.add(a.id)
-    }, 250)
-    return () => clearTimeout(t)
-  }, [dados, fimSel, comIni, comFim, piso, ind, passado, espera])
-  const grava = () => {
-    const desmonta = ({ arquivo: a, ...d }: Dados): Guardado => ({ ...d, arquivo: a && { nome: a.nome, aba: a.aba, id: a.id, bytes: a.bytes } })
-    guardar({ ...desmonta(dados), fimSel, hist: hist.current.antes.slice(-5), regra: [comIni, comFim, piso], ind, antes: passado ? desmonta(passado) : undefined })
-  }
-  useEffect(() => {
-    const sai = () => { if (pronto.current && temAlgo) grava() }
-    addEventListener("pagehide", sai); return () => removeEventListener("pagehide", sai)
-  })
+  useEffect(() => { // o que foi digitado aqui só existe nesta tela: o navegador pergunta antes de sair sem baixar
+    if (!linhas.some((l) => l.aj) || recibo?.ass === ass) return
+    const f = (e: BeforeUnloadEvent) => e.preventDefault(); addEventListener("beforeunload", f); return () => removeEventListener("beforeunload", f)
+  }, [linhas, recibo, ass])
   const mudaFim = (k: number) => { setFeito(""); setErro(null); marca(); setFimSel(k) }
   const mudaRegra = (r: RegraMeses) => { setFeito(""); setErro(null); marca(); setRegra(r); guardarRegra(r) }
   useEffect(() => { if ((filtro === "erros" && !ruins.length)) setFiltro("") }, [filtro, ruins.length])
@@ -359,8 +318,7 @@ export default function App() {
   const anima = (e: HTMLElement | null, c: string, ms: number) => { if (!e) return; e.classList.remove(c); void e.offsetWidth; e.classList.add(c); setTimeout(() => e.classList.remove(c), ms) }
   useLayoutEffect(() => { // dados novos na tela: entram em sequência e, se foi a pessoa que abriu, o foco vai para o resultado
     if (!chegar.current || pendente) return
-    delete document.documentElement.dataset.volta
-    if (chegar.current === true) noId("t4"); chegar.current = false; anima(area.current, "chega", 900)
+    noId("t4"); chegar.current = false; anima(area.current, "chega", 900)
     calma.ate = performance.now() + 80
   }, [pendente, dados])
   const regraVista = useRef(regra)
@@ -422,6 +380,7 @@ export default function App() {
     ["linhas", valeRecibo ? <div className="troca" key="r"><Aviso icone={<CircleCheckIcon />} titulo={recibo.texto} acoes={acaoRuins} fechar={() => setRecibo(null)} /></div>
       : nRuins > 0 && !(sel.M < 0 && calc.n === 0) && <div className="troca" key="l"><Aviso erro="icone" icone={<CircleAlertIcon />} titulo={`${calc.n ? `${pl(nRuins, "linha ficou", "linhas ficaram")} de fora` : "Nenhuma linha pôde ser corrigida"}: ${causas(ruins)}.`} acoes={acaoRuins} /></div>], // o recibo já cita as linhas em branco: ocupa o lugar do aviso delas
     ["valores", outrosValores.length > 0 && <Aviso icone={<CircleAlertIcon />} titulo={<span>Confira: a conta usa os valores {arquivo ? "de" : "da"} {nomeCol(sel.V)}. Também há números {onde} {nomes(outrosValores)}.</span>} acoes={<>{outrosValores.map((i) => <Fragment key={i}>{troca("V", i, `Usar ${lugar(i)}`)}</Fragment>)}{troca("V", sel.V, `Manter ${lugar(sel.V)}`)}</>} />],
+    ["escondida", plan && [sel.I, sel.V].some((c) => plan.colOcultas(aba).has(c)) && esc.V === undefined && esc.I === undefined && <Aviso icone={<EyeOffIcon />} titulo={<span>A conta usa {nomes([sel.I, sel.V].filter((c) => plan.colOcultas(aba).has(c)))}, que está oculta no Excel. Confira se é a coluna certa.</span>} acoes={<Button variant="outline" size="sm" onClick={verColunas}>Conferir colunas</Button>} />],
     ["fim", !col.cab && sel.F >= 0 && esc.F === undefined && <Aviso icone={<CalendarIcon />} titulo={<span>Há duas datas por linha. A correção de cada uma para na data {arquivo ? "de" : "da"} {nomeCol(sel.F)}.</span>} acoes={<>{troca("F", -1, "Uma data final para todas")}{troca("F", sel.F, "Manter")}</>} />],
     ["texto", (calc.texto || cheias.length > 0) && !!arquivo && <Aviso erro icone={<CircleAlertIcon />} titulo={<span>{calc.texto ? nomeCol(sel.H) : `Na aba ${plan!.abas[cheias[0].i]}, a coluna ${letra(cheias[0].s.H)}`} tem texto, que será trocado pelo valor corrigido.</span>} acoes={calc.texto && <Button variant="outline" size="sm" onClick={verColunas}>Escolher outra coluna</Button>} />],
     ["ignoradas", calc.ignoradas.length > 0 && <Aviso icone={<EyeOffIcon />} titulo={`${calc.ignoradas.length > 1 ? "Linhas ignoradas" : "Linha ignorada"}: ${lista(calc.ignoradas)}.`} acoes={<Button variant="ghost" size="sm" onClick={() => editar.todas(true)}><Undo2Icon />Trazer de volta</Button>} />],
@@ -500,7 +459,6 @@ export default function App() {
         </Collapsible>}
 
         <Surge>{esperado > kN(x) && (fimSel === null || fimSel > maxFim) && sel.F < 0 && <div className="rounded-lg border"><ItemGroup aria-label="Índices"><Aviso erro="icone" icone={<CircleAlertIcon />} titulo={`O índice de ${rot(kN(x) + 1)} ainda não entrou aqui. A conta usa os índices até ${rot(kN(x))}.`} acoes={claude() ? <Button variant="outline" size="sm" asChild><a href="https://giovannibot.github.io/correcao-inpc/" target="_blank" rel="noreferrer">Abrir o site atualizado</a></Button> : <Button variant="outline" size="sm" disabled={buscando} onClick={buscaIndices}>{buscando && <Spinner />}Buscar de novo</Button>} /></ItemGroup></div>}</Surge>
-        <Surge>{espera && !temAlgo && <Alert><FileSpreadsheetIcon /><AlertTitle>Abra {espera.perdido!.nome} de novo para continuar</AlertTitle><AlertDescription>O que você digitou volta com ele.</AlertDescription></Alert>}</Surge>
         <Surge>{erro && <Alert id="falha" variant="destructive" className="pr-12"><CircleAlertIcon /><AlertTitle>{erro.titulo}</AlertTitle><AlertDescription>{erro.texto}</AlertDescription><Button variant="ghost" size="icon-sm" className="absolute top-1.5 right-1.5 text-foreground" aria-label="Fechar o aviso" onClick={() => { setErro(null); noId(trabalhando ? "t4" : "enviar") }}><XIcon /></Button></Alert>}</Surge>
 
         {!fonte.arquivo && <Field data-invalid={invalido || undefined}>

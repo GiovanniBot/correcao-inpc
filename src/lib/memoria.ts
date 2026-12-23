@@ -5,7 +5,7 @@ import { CAUSA, letra, type Calculo, type Linha, type Regra } from "@/lib/calcul
 
 export type ParteMemoria = { aba?: string; c: Calculo; col: Colunas; T: number; V: number; I: number; F: number; M: number }
 const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
-const esc = (v: unknown) => String(v ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+const esc = (v: unknown) => String(v ?? "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
 // Estilos, na ordem de cellXfs
 const E = { texto: 0, titulo: 1, forte: 2, cab: 3, data: 4, valor: 5, fator: 6, total: 7, totalValor: 8, taxa: 9, quebra: 10, cabDir: 11, esq: 12, recuo: 13, cabRecuo: 14, totalRecuo: 15 }
 type Celula = [v: string | number | null, estilo?: number]

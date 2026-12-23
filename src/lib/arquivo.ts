@@ -1,6 +1,6 @@
-import { colunas, semSobra, tabela } from "@/lib/motor"
+import { colunas, semSobra, separador, tabela } from "@/lib/motor"
 import type { Planilha } from "@/lib/planilha"
-export type Arquivo = { nome: string; linhas: string[][]; plan?: Planilha; aba: number; buf?: ArrayBuffer; csv?: string; sep?: string; bytes?: number; id?: string; uteis?: number[] }
+export type Arquivo = { nome: string; linhas: string[][]; plan?: Planilha; aba: number; sep?: string; id?: string; uteis?: number[] }
 
 const util = (l: string[][]) => { const c = colunas(l); return c.I >= 0 && c.V >= 0 ? 2 : c.qd.some(Boolean) && c.qv.some(Boolean) ? 1 : 0 }
 
@@ -18,7 +18,7 @@ export async function lerArquivo(nome: string, buf: ArrayBuffer, abaPedida?: num
     if (!melhor && plan.abas.some((_, i) => plan.semConta(i).size > 0)) throw Error(`“${nome}” tem fórmulas sem resultado salvo. Abra no Excel, salve e abra aqui de novo.`)
     if (!melhor) throw Error(`Não encontrei datas e valores em “${nome}”. O arquivo precisa de uma coluna com datas, como 03/11/2022, e outra com valores, como 3.199,90. Se a data aparece como 44868, formate a coluna como data no Excel.`)
     const aba = abaPedida ?? (notas[plan.frente] === melhor ? plan.frente : notas.indexOf(melhor))
-    return { nome, plan, aba, linhas: plan.ler(aba), buf, uteis: notas.flatMap((n, i) => (n === 2 ? [i] : [])) }
+    return { nome, plan, aba, linhas: plan.ler(aba), uteis: notas.flatMap((n, i) => (n === 2 ? [i] : [])) }
   }
   if (excel) throw Error(`“${nome}” não é uma planilha do Excel, apesar do nome. Confira o arquivo.`)
   if (new Uint8Array(buf, 0, Math.min(4096, buf.byteLength)).includes(0)) throw Error(`“${nome}” não é uma planilha. Abra um arquivo .xlsx ou .csv.`)
@@ -30,5 +30,5 @@ export function lerTexto(nome: string, t: string): Arquivo {
   t = semSobra(t)
   const linhas = tabela(t)
   if (!util(linhas)) throw Error(`Não encontrei datas e valores em “${nome}”. O arquivo precisa de uma coluna com datas, como 03/11/2022, e outra com valores, como 3.199,90. Se a data aparece como 44868, formate a coluna como data no Excel.`)
-  return { nome, linhas, aba: 0, csv: t, sep: t.includes("\t") ? "\t" : t.includes(";") ? ";" : "," }
+  return { nome, linhas, aba: 0, sep: separador(t) }
 }
