@@ -10,7 +10,11 @@ Corrige pelo INPC uma planilha inteira de uma vez. React, Tailwind e componentes
 
 O guia “Como usar” fica em `src/components/ajuda.tsx` e só é carregado quando alguém abre.
 
-Os índices ficam em `src/lib/motor.ts`, no objeto `INDICES`. Publicado como site, o app busca os meses novos do INPC no Banco Central (série 188).
+## Índices
+
+A série fica em `src/lib/series.ts`. Todo mês, do dia 8 ao 20, o GitHub roda `atualiza.mjs` (`.github/workflows/indices.yml`): ele confere a série inteira com o Banco Central (série 188), acrescenta o mês novo se o IBGE publicar o mesmo número, roda os testes, grava e atualiza o site. Se as fontes divergirem, um mês antigo mudar ou o índice não sair até o dia 20, ele falha de propósito e o GitHub avisa por e-mail. Para rodar na hora: aba Actions, Índice do mês, Run workflow.
+
+Além disso, cada visita busca no Banco Central o que saiu depois do último mês gravado. Se faltar um mês que já deveria ter saído, a tela avisa.
 
 ## Componentes
 

@@ -1,6 +1,6 @@
 import * as M from './src/lib/motor.ts';import A from 'node:assert';
 const x=M.INDICES.INPC,d=M.lerData;
-A.equal(x.v.length,389);A.equal(x.v.reduce((s,v,i)=>s+v*(i+1),0),3574478);
+A(x.v.length>=389);A.equal(x.v.slice(0,389).reduce((s,v,i)=>s+v*(i+1),0),3574478);
 const c=(v:number,i:string,f:string,a=true,b=false)=>M.corrigir(x,v,d(i),d(f),a,b);
 A.equal(((c(1,'11/2025','11/2026',false,true).fator!-1)*100).toFixed(2),'4.89');A.equal(((c(1,'12/2025','12/2026').fator!-1)*100).toFixed(2),'4.89');
 A.equal(((c(1,'12/2025','11/2026',false,true).fator!-1)*100).toFixed(2),'4.67');
@@ -64,3 +64,12 @@ A.equal(M.corrigir(x,1000,d('07/2022'),d('10/2022'),true,false,false).corr,98775
 const v=M.semSobra('Data\t Valor \r\n24/10/2024\t R$ 43.041,17 \r\n15/12/2026\t R$ -   \r\n10/12/2026\t -   \r\n'+'\t\r\n'.repeat(1048572));A(v.length<120);
 const k=M.colunas(M.tabela(v));A.deepEqual(k.D.map(r=>M.lerValor(r[k.V])),[43041.17,0,0]);
 A.equal(M.semSobra('a;b;;\r\n;;;\r\n;;;'),'a;b;;');A.equal(M.semSobra('\t\r\n'),'');A.equal(M.lerValor('-'),null);console.log('coluna inteira ok');}
+{ // rotina mensal: só entra o que o Banco Central e o IBGE publicam igual
+const {novos,grava,SERIES}=await import('./atualiza.mjs'),{readFileSync}=await import('node:fs'),s=SERIES[0],v=x.v.slice(0,389),texto=readFileSync(new URL('./src/lib/series.ts',import.meta.url),'utf8');
+const dia=(k:number)=>`01/${String(k%12+1).padStart(2,'0')}/${Math.floor(k/12)}`,per=(k:number)=>`${Math.floor(k/12)}${String(k%12+1).padStart(2,'0')}`;
+const fontes=(bc:number[],ib=bc)=>({espera:0,hoje:new Date(2027,0,12),busca:async(u:string)=>({ok:true,json:async()=>u.includes('bcb')?bc.map((n,i)=>({data:dia(s.inicio+i),valor:(n/100).toFixed(2)})):[{resultados:[{series:[{serie:Object.fromEntries(ib.map((n,i)=>[per(s.inicio+i),(n/100).toFixed(2)]).slice(-60))}]}]}]})}) as any;
+A.deepEqual((await novos(s,v,fontes(v))).chegou,[]);A.deepEqual((await novos(s,v,fontes([...v,37,-5]))).chegou,[37,-5]);
+A.deepEqual((await novos(s,v,fontes([...v,37],v))).chegou,[]); // falta no IBGE: espera
+await A.rejects(novos(s,v,fontes([...v,37],[...v,38])),/diverge/);await A.rejects(novos(s,v,fontes([...v.slice(0,100),999,...v.slice(101)])),/mudou/);await A.rejects(novos(s,v,fontes([...v,812])),/alto demais/);
+await A.rejects(novos(s,v,{...fontes(v),hoje:new Date(2027,0,20)}),/não saiu/);await A.rejects(novos(s,v,{...fontes(v),busca:async()=>({ok:false,status:503})}),/não respondeu/);
+const t2=grava(texto,s,[...v,37,-5]);A(/\/\* 2026 \*\/ [^\n]*, 41, 37,\n  \/\* 2027 \*\/ -5,\n\]/.test(t2),t2.slice(-200));console.log('rotina dos índices ok');}

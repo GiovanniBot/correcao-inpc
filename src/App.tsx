@@ -59,6 +59,7 @@ export default function App() {
   const [[comIni, comFim, piso], setRegra] = useState<RegraMeses>([true, false, true])
   const [fimSel, setFimSel] = useState<number | null>(null)
   const [base, setBase] = useState({ v: 0, falhou: false })
+  const [esperado, setEsperado] = useState(0), [buscando, setBuscando] = useState(false) // último mês de índice que já deveria ter saído
   const [erro, setErro] = useState<{ titulo: string; texto: string } | null>(null)
   const [parou, setParou] = useState(false)
   const [lendo, setLendo] = useState("")
@@ -294,6 +295,22 @@ export default function App() {
     const ev: [string, any][] = [["paste", colar], ["keydown", tecla], ["dragenter", entra], ["dragleave", sai], ["dragover", sobre], ["drop", solta]]
     ev.forEach(([k, f]) => addEventListener(k, f)); return () => ev.forEach(([k, f]) => removeEventListener(k, f))
   }, [])
+  // Meses que saíram depois do último gravado em series.ts. O pedido começa no último mês já conhecido, então nunca vem vazio
+  async function buscaIndices() {
+    let falhou = false, mudou = false, novo = 0; const hoje = new Date()
+    if (!claude()) {
+      setBuscando(true)
+      for (const i of Object.values(INDICES)) try {
+        const u = kN(i), j = await (await fetch(`https://api.bcb.gov.br/dados/serie/bcdata.sgs.${i.sgs}/dados?formato=json&dataInicial=01/${String((u % 12) + 1).padStart(2, "0")}/${Math.floor(u / 12)}&dataFinal=31/12/${hoje.getFullYear()}`)).json()
+        for (const r of j) { const v = Math.round(parseFloat(r.valor) * 100); if (lerData(r.data) === kN(i) + 1 && Number.isFinite(v)) { i.v.push(v); mudou = true; novo = kN(i) } }
+      } catch { falhou = true }
+      setBuscando(false)
+    }
+    if (mudou) { limparCache(); toast.success(`O índice de ${rot(novo)} acabou de chegar do Banco Central. A data final automática passou para ${rot(novo + 1)}.`) }
+    if (mudou || falhou || base.falhou) setBase((b) => ({ v: b.v + 1, falhou }))
+    // o IBGE divulga por volta do dia 10: a partir do 13, o do mês passado já deveria estar aqui
+    setEsperado(hoje.getFullYear() * 12 + hoje.getMonth() - (hoje.getDate() >= 13 ? 1 : 2))
+  }
   const pronto = useRef(false)
   useEffect(() => { // recupera o trabalho desta aba e, fora do Claude, busca os meses novos do índice
     const lembrada = lerRegra(); if (lembrada) setRegra(lembrada)
@@ -315,16 +332,7 @@ export default function App() {
       pronto.current = true
       if (chegar.current !== "quieto") delete document.documentElement.dataset.volta
     })()
-    if (claude()) return
-    const t = setTimeout(async () => {
-      let falhou = false, mudou = false, novo = 0
-      for (const i of Object.values(INDICES)) try {
-        const j = await (await fetch(`https://api.bcb.gov.br/dados/serie/bcdata.sgs.${i.sgs}/dados/ultimos/20?formato=json`)).json()
-        for (const r of j) { const v = Math.round(parseFloat(r.valor) * 100); if (lerData(r.data) === kN(i) + 1 && Number.isFinite(v)) { i.v.push(v); mudou = true; novo = kN(i) } }
-      } catch { falhou = true }
-      if (mudou) { limparCache(); toast.success(`O índice de ${rot(novo)} acabou de chegar do Banco Central. A data final automática passou para ${rot(novo + 1)}.`) }
-      if (mudou || falhou) setBase((b) => ({ v: b.v + 1, falhou }))
-    }, 800)
+    const t = setTimeout(buscaIndices, 800)
     return () => clearTimeout(t)
   }, [])
   useEffect(() => {
@@ -491,6 +499,7 @@ export default function App() {
           </CollapsibleContent>
         </Collapsible>}
 
+        <Surge>{esperado > kN(x) && (fimSel === null || fimSel > maxFim) && sel.F < 0 && <div className="rounded-lg border"><ItemGroup aria-label="Índices"><Aviso erro="icone" icone={<CircleAlertIcon />} titulo={`O índice de ${rot(kN(x) + 1)} ainda não entrou aqui. A conta usa os índices até ${rot(kN(x))}.`} acoes={claude() ? <Button variant="outline" size="sm" asChild><a href="https://giovannibot.github.io/correcao-inpc/" target="_blank" rel="noreferrer">Abrir o site atualizado</a></Button> : <Button variant="outline" size="sm" disabled={buscando} onClick={buscaIndices}>{buscando && <Spinner />}Buscar de novo</Button>} /></ItemGroup></div>}</Surge>
         <Surge>{espera && !temAlgo && <Alert><FileSpreadsheetIcon /><AlertTitle>Abra {espera.perdido!.nome} de novo para continuar</AlertTitle><AlertDescription>O que você digitou volta com ele.</AlertDescription></Alert>}</Surge>
         <Surge>{erro && <Alert id="falha" variant="destructive" className="pr-12"><CircleAlertIcon /><AlertTitle>{erro.titulo}</AlertTitle><AlertDescription>{erro.texto}</AlertDescription><Button variant="ghost" size="icon-sm" className="absolute top-1.5 right-1.5 text-foreground" aria-label="Fechar o aviso" onClick={() => { setErro(null); noId(trabalhando ? "t4" : "enviar") }}><XIcon /></Button></Alert>}</Surge>
 

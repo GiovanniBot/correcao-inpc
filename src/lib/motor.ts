@@ -1,11 +1,10 @@
+import {INPC} from "./series.ts";
 export type Indice={nome:string;sgs:number;ano:number;mes:number;fonte:string;v:number[]};
 export type Colunas={D:string[][];nome:string[];V:number;I:number;F:number;T:number;H:number;pula:number;cab:boolean;qd:number[];qv:number[];outrasI:number[];outrasV:number[];certoV:boolean;qm:number[];qb:number[]};
 export type Resultado={erro?:'dupla'|'ini'|'valor'|'fim'|'ordem'|'antes'|'depois';fator?:number;a?:number;b?:number;n?:number;orig?:number;corr?:number;piso?:boolean};
-// Para incluir outro índice, acrescente um item: ano e mês da primeira variação e a lista mensal em centésimos de %.
+// Para incluir outro índice, acrescente um item: ano e mês da primeira variação e a lista mensal de series.ts. Inclua também em atualiza.mjs.
 export const INDICES: Record<string, Indice> = {
-INPC:{nome:'INPC (IBGE)',sgs:188,ano:1994,mes:7,fonte:'IBGE, tabela 1736 do Sidra, conferida com a série 188 do Banco Central',v:[775,185,140,282,296,170,144,101,162,249,210,218,246,102,117,140,151,165,146,71,29,93,128,133,120,50,2,38,34,33,81,45,68,60,11,35,18,-3,10,29,15,57,85,54,49,45,72,15,-28,-49,-31,11,-18,42,65,129,128,47,5,7,74,55,39,96,94,74,61,5,13,9,-5,30,139,121,43,16,29,55,77,49,48,84,57,60,111,79,44,94,129,74,107,31,62,68,9,61,115,86,83,157,339,270,247,146,137,138,99,-6,4,18,82,39,37,54,83,39,57,41,40,50,73,50,17,17,44,86,57,44,73,91,
-70,-11,3,0,15,58,54,40,38,23,27,12,13,-7,11,-2,16,43,42,62,49,42,44,26,26,31,32,59,25,30,43,97,69,48,51,64,96,91,58,21,15,50,38,29,64,31,20,55,60,42,23,8,16,24,37,24,88,70,71,73,43,-11,-7,-7,54,92,103,60,94,54,66,72,57,22,0,42,45,32,57,51,51,39,18,64,55,26,43,45,63,71,54,74,92,52,60,59,35,28,-13,16,27,61,54,72,63,64,82,78,60,26,13,18,49,38,53,62,148,116,151,71,99,77,58,25,51,77,111,90,151,95,
-44,64,98,47,64,31,8,17,7,14,42,24,32,8,36,-30,17,-3,-2,37,18,26,23,18,7,21,43,143,25,0,30,40,-25,14,36,54,77,60,15,1,10,12,-5,4,54,122,19,17,18,-23,-25,30,44,36,87,89,95,146,27,82,86,38,96,60,102,88,120,116,84,73,67,100,171,104,45,62,-60,-31,-32,47,38,69,46,77,64,53,36,-10,-9,20,11,12,10,55,57,81,19,37,46,25,26,-14,48,61,33,48,0,148,51,48,35,23,21,-21,52,3,3,21,39,56,91,81,65,14,-1,-32,82,22,41]}
+INPC:{nome:'INPC (IBGE)',sgs:188,ano:1994,mes:7,fonte:'IBGE, tabela 1736 do Sidra, conferida com a série 188 do Banco Central',v:INPC}
 };
 export const EM_BREVE=['IPCA','IPCA-E','IGP-M','Selic'];
 export const MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];

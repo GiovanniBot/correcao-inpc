@@ -1,0 +1,29 @@
+# Todo mês, do dia 8 ao 20, procura o índice novo. Se achar, testa, grava e atualiza o site.
+# Se as fontes divergirem ou o índice não sair até o dia 20, falha de propósito: o GitHub avisa por e-mail.
+name: Índice do mês
+on:
+  schedule: [{ cron: "17 14 8-20 * *" }]
+  workflow_dispatch:
+permissions: { contents: write, actions: write }
+concurrency: { group: indices }
+jobs:
+  indices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - id: busca
+        run: node --experimental-strip-types atualiza.mjs
+      - if: steps.busca.outputs.novo
+        env: { GH_TOKEN: "${{ github.token }}", NOVO: "${{ steps.busca.outputs.novo }}" }
+        run: |
+          npm ci
+          npm test
+          npm run build
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "$NOVO" src/lib/series.ts
+          git push
+          gh workflow run pages.yml --ref main
