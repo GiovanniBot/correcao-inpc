@@ -1,4 +1,4 @@
-import { colunas, tabela } from "@/lib/motor"
+import { colunas, semSobra, tabela } from "@/lib/motor"
 import type { Planilha } from "@/lib/planilha"
 export type Arquivo = { nome: string; linhas: string[][]; plan?: Planilha; aba: number; buf?: ArrayBuffer; csv?: string; sep?: string; bytes?: number; id?: string; uteis?: number[] }
 
@@ -27,6 +27,7 @@ export async function lerArquivo(nome: string, buf: ArrayBuffer, abaPedida?: num
   return lerTexto(nome, t)
 }
 export function lerTexto(nome: string, t: string): Arquivo {
+  t = semSobra(t)
   const linhas = tabela(t)
   if (!util(linhas)) throw Error(`Não encontrei datas e valores em “${nome}”. O arquivo precisa de uma coluna com datas, como 03/11/2022, e outra com valores, como 3.199,90. Se a data aparece como 44868, formate a coluna como data no Excel.`)
   return { nome, linhas, aba: 0, csv: t, sep: t.includes("\t") ? "\t" : t.includes(";") ? ";" : "," }

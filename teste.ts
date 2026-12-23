@@ -59,3 +59,8 @@ const dr=[['28/12/2015',50000,86233.12],['10/03/2016',20000,33360.13],['14/04/20
 for(const [q,v,e] of dr)A.equal(c(v,q,'12/2026').corr,Math.round(e*100),q);
 for(const [q,v,e] of[['01/05/2022',1000,1000],['10/08/2022',30000,30000],['03/11/2021',1000,1059.62]] as const)A.equal(c(v,q,'10/2022').corr,Math.round(e*100),q);
 A.equal(M.corrigir(x,1000,d('07/2022'),d('10/2022'),true,false,false).corr,98775);console.log('igual ao DrCalc ok');}
+
+{ // colunas inteiras copiadas do Excel, com zero contábil
+const v=M.semSobra('Data\t Valor \r\n24/10/2024\t R$ 43.041,17 \r\n15/12/2026\t R$ -   \r\n10/12/2026\t -   \r\n'+'\t\r\n'.repeat(1048572));A(v.length<120);
+const k=M.colunas(M.tabela(v));A.deepEqual(k.D.map(r=>M.lerValor(r[k.V])),[43041.17,0,0]);
+A.equal(M.semSobra('a;b;;\r\n;;;\r\n;;;'),'a;b;;');A.equal(M.semSobra('\t\r\n'),'');A.equal(M.lerValor('-'),null);console.log('coluna inteira ok');}

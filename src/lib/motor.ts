@@ -36,6 +36,7 @@ export function porque(v:string){const m=v.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.
 /** us: a coluna usa vírgula de milhar (1,234.50), então 1,234 também é mil duzentos e trinta e quatro. */
 export function lerValor(s:any,us=false):number|null{
   if(s==null||s===''||s.length>40)return null;
+  if(/^\s*R\$\s*-\s*$/i.test(s))return 0; // zero no formato contábil do Excel
   s=String(s??'').trim();let neg=/^\(.*\)$/.test(s)||/^(R\$\s*)?[-−]|-$/.test(s);
   s=s.replace(/r\$|[\s\u00a0()]/gi,'').replace(/^[-−]|-$/g,'');if(!/^\d[\d.,]*$/.test(s))return null;
   const p=s.lastIndexOf('.'),c=s.lastIndexOf(',');
@@ -46,12 +47,17 @@ export function lerValor(s:any,us=false):number|null{
   else if(p>=0&&(s.split('.').length>2||/^[1-9]\d{0,2}\.\d{3}$/.test(s)))s=s.replace(/\./g,'');
   const n=+s;return isFinite(n)?(neg?-n:n):null;
 }
+/** Copiar a coluna inteira no Excel traz mais de um milhão de linhas vazias: corta depois da última com conteúdo. */
+export function semSobra(t:string):string{let i=t.length;while(i&&' \t\r\n;,'.includes(t[i-1]))i--;
+  if(!i)return'';const f=t.indexOf('\n',i);return f<0?t:t.slice(0,t[f-1]==='\r'?f-1:f)}
+/** “R$ -” e “ -   ” são o zero do formato contábil do Excel; um traço digitado sozinho não tem os espaços. */
+const celula=(c:string)=>{const x=c.trim();return x.endsWith('-')&&(/^R\$\s*-$/i.test(x)||(x==='-'&&/ {2,}$/.test(c)))?'0,00':x};
 function csv(t:string,sep:string):string[][]{const o:string[][]=[];let l:string[]=[],c='',q=false;
   for(let i=0;i<t.length;i++){const h=t[i];
     if(q){if(h==='"'){if(t[i+1]==='"'){c+='"';i++}else q=false}else c+=h}
-    else if(h==='"'&&c.trim()===''){q=true;c=''}else if(h===sep){l.push(c.trim());c=''}
-    else if(h==='\n'){l.push(c.trim());o.push(l);l=[];c=''}else if(h!=='\r')c+=h}
-  l.push(c.trim());o.push(l);while(o.length&&!cheia(o.at(-1)!))o.pop();return o}
+    else if(h==='"'&&c.trim()===''){q=true;c=''}else if(h===sep){l.push(celula(c));c=''}
+    else if(h==='\n'){l.push(celula(c));o.push(l);l=[];c=''}else if(h!=='\r')c+=h}
+  l.push(celula(c));o.push(l);while(o.length&&!cheia(o.at(-1)!))o.pop();return o}
 const cheia=(r:string[])=>r.some(x=>x!=='');
 const RD=/\d{4}-\d{1,2}(?:-\d{1,2})?|\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}|\d{1,2}\/\d{4}|[a-zç]{3,9}\/\d{2,4}/gi;
 /** 11/25/2022: mês antes do dia, como nos Estados Unidos. */
@@ -60,7 +66,7 @@ const ehData=(s:any)=>lerData(s)!=null||mesAntes(String(s??''));
 /** Linha de total da planilha: não é um valor a corrigir. */
 export const ehTotal=(r:string[])=>r.some(c=>c.length<45&&/^((valor|vlr\.?|soma)\s+)?(sub-?\s?)?tota(l|is)(?!\p{L})|^soma(?!\p{L})/iu.test(c));
 export function tabela(t:string):string[][]{ // texto -> linhas de células
-  t=t.replace(/^\ufeff/,'').replace(/^sep=.\r?\n/i,'');
+  t=semSobra(t).replace(/^\ufeff/,'').replace(/^sep=.\r?\n/i,'');
   if(t.includes('\t'))return csv(t,'\t');if(t.includes(';'))return csv(t,';');
   const v=csv(t,','),bom=v.filter(r=>r.length>1&&r.some(c=>ehData(c))&&r.some(c=>!ehData(c)&&lerValor(c)!=null));
   const uteis=v.filter(cheia),n=uteis[0]?.length,iguais=uteis.every(r=>r.length===n);

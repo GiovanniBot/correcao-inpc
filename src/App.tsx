@@ -20,7 +20,7 @@ import { Resultados, type Campo } from "@/components/resultados"
 import { lerArquivo, lerTexto, type Arquivo } from "@/lib/arquivo"
 import { csvPreenchido, salvar } from "@/lib/baixar"
 import { NOVA, calcular, causas, letra, lista, selecao, validos, type Ajustes, type Linha, type Sel } from "@/lib/calculo"
-import { EM_BREVE, INDICES, MES, colunas, k0, kN, lerData, lerDia, lerValor, limparCache, diaBR, mesAntes, num, reais, rot, tabela } from "@/lib/motor"
+import { EM_BREVE, INDICES, MES, colunas, k0, kN, lerData, lerDia, lerValor, limparCache, diaBR, mesAntes, num, reais, rot, semSobra, tabela } from "@/lib/motor"
 import { faxina, guardar, guardarArquivo, guardarRegra, lerArquivoGuardado, lerRegra, recuperar, regraDe, type Guardado, type RegraMeses } from "@/lib/sessao"
 import { ListaSurge, Numero, Surge, calma } from "@/components/anima"
 import { cn } from "@/lib/utils"
@@ -135,6 +135,7 @@ export default function App() {
     zera(); setDados({ ...VAZIO, texto: t, ajustes: { 0: Object.fromEntries(aj) } }); setParou(false)
   }
   const colarSolto = (t: string) => {
+    t = semSobra(t)
     try { const a = lerTexto("Dados colados", t); abrir(t.length > 150_000 ? { ...VAZIO, arquivo: { ...a, id: crypto.randomUUID() } } : { ...VAZIO, texto: t }) }
     catch {
       // só datas ou só valores, com linhas esperando por eles: completa a tabela
@@ -456,7 +457,7 @@ export default function App() {
               </div>
             </FieldSet>}
             <Field className="w-24 gap-1.5"><FieldLabel htmlFor="ind">Índice</FieldLabel><Lista id="ind" valor={ind} opcoes={[...Object.keys(INDICES).map((v) => ({ v, t: v })), ...EM_BREVE.map((t) => ({ v: t, t: `${t} (em breve)`, off: true }))]} onChange={setInd} /></Field>
-            {arquivo && arquivo.uteis!.length > 1 && <Field className="w-40 gap-1.5"><FieldLabel htmlFor="aba">Aba</FieldLabel><Lista id="aba" valor={aba} opcoes={plan!.abas.map((t, v) => ({ v, t }))} onChange={(v) => trocaAba(+v)} /></Field>}
+            {plan && (arquivo?.uteis?.length ?? 0) > 1 && <Field className="w-40 gap-1.5"><FieldLabel htmlFor="aba">Aba</FieldLabel><Lista id="aba" valor={aba} opcoes={plan.abas.map((t, v) => ({ v, t }))} onChange={(v) => trocaAba(+v)} /></Field>}
             {!problema && <CollapsibleTrigger asChild><Button id="altera" variant="ghost">Opções<ChevronDownIcon className={cn("transition-transform duration-200", colAberta && "rotate-180")} /></Button></CollapsibleTrigger>}
           </div>
           <CollapsibleContent>
@@ -488,7 +489,12 @@ export default function App() {
 
         {!fonte.arquivo && <Field data-invalid={invalido || undefined}>
           <FieldLabel htmlFor="txt">{trabalhando ? "Colunas de data e valor" : "Ou cole aqui as colunas de data e valor"}</FieldLabel>
-          <Textarea id="txt" spellCheck={false} autoComplete="off" aria-invalid={invalido || undefined} aria-describedby={invalido ? "txt-e" : undefined} className="field-sizing-fixed h-36 resize-y leading-7 whitespace-pre [tab-size:10em]" value={dados.texto} placeholder={"03/11/2022\t3.199,90\n15/03/2018\t1.500,00"} onBlur={() => setParou(true)} onChange={(e) => { const c = e.currentTarget; if (c.value.length - dados.texto.length > 10) setTimeout(() => { c.scrollLeft = 0 }, 30); digitar(c.value) }} />
+          <Textarea id="txt" spellCheck={false} autoComplete="off" aria-invalid={invalido || undefined} aria-describedby={invalido ? "txt-e" : undefined} className="field-sizing-fixed h-36 resize-y leading-7 whitespace-pre [tab-size:10em]" value={dados.texto} placeholder={"03/11/2022\t3.199,90\n15/03/2018\t1.500,00"} onBlur={() => setParou(true)} onPaste={(e) => { // o campo nunca recebe as linhas vazias do fim: com a coluna inteira copiada, o navegador travaria
+              const cru = e.clipboardData.getData("text/plain"), t = semSobra(cru), c = e.currentTarget
+              if (!t && cru.includes("\n")) return e.preventDefault()
+              if (t.length === cru.length || !t) return
+              e.preventDefault()
+              if (t.length > 4_000 || !document.execCommand("insertText", false, t)) digitar(c.value.slice(0, c.selectionStart) + t + c.value.slice(c.selectionEnd)) }} onChange={(e) => { const c = e.currentTarget; if (c.value.length - dados.texto.length > 10) setTimeout(() => { c.scrollLeft = 0 }, 30); digitar(c.value) }} />
           <Surge>{invalido && <FieldError id="txt-e">Não encontrei data e valor neste texto. Cada linha precisa dos dois, assim: 03/11/2022 e 3.199,90.</FieldError>}</Surge>
           {!trabalhando && <FieldDescription>Nada sai do seu aparelho.</FieldDescription>}
         </Field>}
