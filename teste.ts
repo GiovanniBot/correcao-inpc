@@ -4,7 +4,7 @@ A(x.v.length>=389);A.equal(x.v.slice(0,389).reduce((s,v,i)=>s+v*(i+1),0),3574478
 const c=(v:number,i:string,f:string,a=true,b=false)=>M.corrigir(x,v,d(i),d(f),a,b);
 A.equal(((c(1,'11/2025','11/2026',false,true).fator!-1)*100).toFixed(2),'4.89');A.equal(((c(1,'12/2025','12/2026').fator!-1)*100).toFixed(2),'4.89');
 A.equal(((c(1,'12/2025','11/2026',false,true).fator!-1)*100).toFixed(2),'4.67');
-A.equal(c(1,'1/2024','1/2025').n,12);A.equal(c(1,'1/2024','1/2025',true,true).n,13);A.equal(c(5,'1/2024','1/2024').fator,1);A.equal(c(5,'1/2024','1/2024',false,false).fator,1);A(c(5,'1/2024','1/2027').erro);
+A.equal(c(1,'1/2024','1/2025').n,12);A.equal(c(1,'1/2024','1/2025',true,true).n,13);A.equal(c(5,'1/2024','1/2024').fator,1);A.equal(c(5,'1/2024','1/2024',false,false).fator,1);A(c(5,'1/2024','1/2060').erro);
 A.equal(M.reais(123456789),'R$\u00a01.234.567,89');A.equal(M.num(-0.25,2),'-0,25');A.equal(M.reais(-5),'-R$\u00a00,05');
 const p=(t:string)=>{const k=M.colunas(M.tabela(t));return k.D.map(r=>[M.lerValor(r[k.V]),M.rot(d(r[k.I])!),k.F<0?'':M.rot(d(r[k.F])!)].join('|')).join(' ')};
 for(const t of['15/03/2018\t1.500,00\n01/2020\t20,00','1.500,00\t15/03/2018\n20,00\t01/2020','data;valor\n15/03/2018;1500,00\n01/01/2020;20','2018-03-15,1500.00\n2020-01-01,20.00','15/03/2018,1500,00\n01/01/2020,20,00','15/03/2018 1.500,00\n01/01/2020 R$ 20,00','15/03/2018,"1.500,00"\n01/01/2020,"20,00"'])A.equal(p(t),'1500|mar/2018| 20|jan/2020|',t);
