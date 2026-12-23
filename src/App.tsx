@@ -14,6 +14,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { Toggle } from "@/components/ui/toggle"
+import { Conferido } from "@/components/conferido"
 import { Aviso } from "@/components/aviso"
 import { CampoLista, Lista } from "@/components/escolha"
 import { Resultados, type Campo } from "@/components/resultados"
@@ -484,6 +485,7 @@ export default function App() {
           {vistas.length ? <Resultados key={`${arquivo?.id}|${aba}`} linhas={vistas} indice={x} temFim={sel.F >= 0} temDesc={sel.T >= 0} total={totVistas.n > 1 && (!!busca || filtraErros) ? { ...totVistas, nome: "Soma destas linhas" } : undefined} editar={editar} trecho={buscaD.trim() ? trecho : undefined} />
             : <Empty><EmptyHeader><EmptyTitle>Nenhuma linha com “{busca}”</EmptyTitle></EmptyHeader><EmptyContent><Button variant="outline" onClick={limpaBusca}>Limpar a busca</Button></EmptyContent></Empty>}
         </div>}
+        <Conferido ind={ind} />
       </main>
 
       <div className="solta pointer-events-none fixed inset-0 z-50 grid place-items-center bg-laranja text-ameixa" data-on={arrasta || undefined} aria-hidden={!arrasta}><p className="flex items-center gap-3 text-3xl font-bold"><FileSpreadsheetIcon className="size-9" />Solte a planilha aqui</p></div>

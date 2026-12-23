@@ -64,12 +64,12 @@ A.equal(M.corrigir(x,1000,d('07/2022'),d('10/2022'),true,false,false).corr,98775
 const v=M.semSobra('Data\t Valor \r\n24/10/2024\t R$ 43.041,17 \r\n15/12/2026\t R$ -   \r\n10/12/2026\t -   \r\n'+'\t\r\n'.repeat(1048572));A(v.length<120);
 const k=M.colunas(M.tabela(v));A.deepEqual(k.D.map(r=>M.lerValor(r[k.V])),[43041.17,0,0]);
 A.equal(M.semSobra('a;b;;\r\n;;;\r\n;;;'),'a;b;;');A.equal(M.semSobra('\t\r\n'),'');A.equal(M.lerValor('-'),null);console.log('coluna inteira ok');}
-{ // rotina mensal: só entra o que o Banco Central e o IBGE publicam igual
+{ // rotina mensal: só entra o que o Banco Central e o Ipea publicam igual
 const {novos,grava,SERIES}=await import('./atualiza.mjs'),{readFileSync}=await import('node:fs'),s=SERIES[0],v=x.v.slice(0,389),texto=readFileSync(new URL('./src/lib/series.ts',import.meta.url),'utf8');
 const dia=(k:number)=>`01/${String(k%12+1).padStart(2,'0')}/${Math.floor(k/12)}`,per=(k:number)=>`${Math.floor(k/12)}${String(k%12+1).padStart(2,'0')}`;
-const fontes=(bc:number[],ib=bc)=>({espera:0,hoje:new Date(2027,0,12),busca:async(u:string)=>({ok:true,json:async()=>u.includes('bcb')?bc.map((n,i)=>({data:dia(s.inicio+i),valor:(n/100).toFixed(2)})):[{resultados:[{series:[{serie:Object.fromEntries(ib.map((n,i)=>[per(s.inicio+i),(n/100).toFixed(2)]).slice(-60))}]}]}]})}) as any;
+const fontes=(bc:number[],ib=bc)=>({espera:0,hoje:new Date(2027,0,12),busca:async(u:string)=>({ok:true,json:async()=>u.includes('bcb')?bc.map((n,i)=>({data:dia(s.inicio+i),valor:(n/100).toFixed(2)})):({value:ib.map((n,i)=>({VALDATA:per(s.inicio+i).replace(/(....)(..)/,'$1-$2-01T00:00:00-03:00'),VALVALOR:n/100}))})})}) as any;
 A.deepEqual((await novos(s,v,fontes(v))).chegou,[]);A.deepEqual((await novos(s,v,fontes([...v,37,-5]))).chegou,[37,-5]);
-A.deepEqual((await novos(s,v,fontes([...v,37],v))).chegou,[]); // falta no IBGE: espera
+A.deepEqual((await novos(s,v,fontes([...v,37],v))).chegou,[]); // falta no Ipea: espera
 await A.rejects(novos(s,v,fontes([...v,37],[...v,38])),/diverge/);await A.rejects(novos(s,v,fontes([...v.slice(0,100),999,...v.slice(101)])),/mudou/);await A.rejects(novos(s,v,fontes([...v,812])),/alto demais/);
 await A.rejects(novos(s,v,{...fontes(v),hoje:new Date(2027,0,20)}),/não saiu/);await A.rejects(novos(s,v,{...fontes(v),busca:async()=>({ok:false,status:503})}),/não respondeu/);
 const t2=grava(texto,s,[...v,37,-5]);A(/\/\* 2026 \*\/ [^\n]*, 41, 37,\n  \/\* 2027 \*\/ -5,\n\]/.test(t2),t2.slice(-200));console.log('rotina dos índices ok');}
@@ -99,3 +99,18 @@ const {mesesNovos}=await import('./src/lib/indices.ts'),u=M.kN(x),hoje=new Date(
 const com=async(bc:string[],ib=bc,q=hoje)=>{globalThis.fetch=(async(url:string)=>({ok:true,json:async()=>url.includes('bcb')?[{data:dia(u),valor:'0.41'},...bc.map((v,i)=>({data:dia(u+1+i),valor:v}))]:[{resultados:[{series:[{serie:Object.fromEntries(ib.map((v,i)=>[per(u+1+i),v]))}]}]}]})) as any;try{return await mesesNovos(x,q)}finally{globalThis.fetch=real}};
 A.deepEqual(await com(['0.37','-0.05']),[37,-5]);A.deepEqual(await com(['0.1','0.2','0.3','0.4']),[10,20]); // o mês corrente e os futuros não entram
 A.deepEqual(await com(['0.37','0.10'],['0.37']),[37]);for(const [b,i] of[[['50.00']],[['0,41']],[['41']],[['0.37'],['0.38']],[['0.37abc']],[['1e1']]] as any)await A.rejects(com(b,i),undefined,String(b));console.log('meses novos ok');}
+{ // conferência mensal: tudo igual fica verde, e qualquer troca aparece no relatório
+const {confere,relatorio}=await import('./confere.mjs'),{situacao}=await import('./src/lib/conferencia.ts');
+const y={...x,v:x.v.slice(300,340)},K=M.k0(x)+300;y.ano=Math.floor(K/12);y.mes=K%12+1;const per=(k:number)=>`${Math.floor(k/12)}${String(k%12+1).padStart(2,'0')}`;
+const fontes=(bc=y.v,ib=y.v,calc='ok')=>async(u:string,o:any)=>{
+  if(u.includes('CALCIDADAO')){if(calc==='fora')throw Error('sem rede');const p=o.body as URLSearchParams,k=(t:string)=>{const[m,a]=p.get(t)!.split('/').map(Number);return a*12+m-1};
+    let f=1;for(let q=k('dataInicial');q<=k('dataFinal');q++)f*=1+y.v[q-K]/1e4;f=Math.round(f*1e7)/1e7+(calc==='errada'?1e-6:0);const c=+p.get('valorCorrecao')!.replace(',','.');
+    return{ok:true,arrayBuffer:async()=>new TextEncoder().encode(`<td>Indice de correcao no periodo</td><td>${f.toFixed(8).replace('.',',')}</td><td>Valor corrigido na data final</td><td>R$&nbsp;${(c*f).toFixed(2).replace('.',',').replace(/\B(?=(\d{3})+,)/g,'.')} (REAL)</td>`.replace('Indice','\u00cdndice')).buffer}}
+  const linhas=(v:number[],i0=0)=>({value:v.map((n,i)=>({VALDATA:per(K+i+i0).replace(/(....)(..)/,'$1-$2-01T00:00:00-03:00'),VALVALOR:n}))});let N=100;
+  return{ok:true,json:async()=>u.includes('bcb')?bc.map((n,i)=>({data:`01/${per(K+i).slice(4)}/${per(K+i).slice(0,4)}`,valor:(n/100).toFixed(2)})):u.includes('INPCBR12')?linhas(ib.map(n=>n/100)):linhas([100,...y.v.map(n=>N*=1+n/1e4)],-1)}};
+const roda=(b:any)=>confere('INPC',y,{semente:7,busca:b,espera:0,pausa:0,dia:'2026-12-23'}),itens=(r:any)=>Object.fromEntries(r.rodada.itens.map((i:any)=>[i.id,i.ok]));
+const bom=await roda(fontes());A.equal(bom.rodada.ok,true,JSON.stringify(bom));A.equal(bom.rodada.itens[2].casos,40*41/2*10);A(bom.rodada.itens.every((i:any)=>i.casos===i.iguais&&i.casos>0));
+const outra=[...y.v];outra[5]+=1;let r=await roda(fontes(outra));A.deepEqual(itens(r),{bc:false,ipea:true,conta:false,numero:true,calculadora:true});A.match(relatorio(r.rodada,r.fora),/há diferença ❌[\s\S]*## Diferenças/);
+A.equal(itens(await roda(fontes(y.v,outra))).ipea,false);A.equal(itens(await roda(fontes(y.v,y.v,'errada'))).calculadora,false);
+r=await roda(fontes(y.v,y.v,'fora'));A.equal(r.rodada.ok,true);A.equal(r.rodada.itens[4].semResposta,true);await A.rejects(roda(async()=>({ok:false,status:503})),/não respondeu/);
+const q=bom.rodada;A.equal(situacao(q,new Date(2027,0,20)),'certo');A.equal(situacao(q,new Date(2027,1,20)),'atrasado');A.equal(situacao({...q,ok:false},new Date(2026,11,24)),'diferente');A.equal(situacao(undefined),'atrasado');console.log('conferência ok');}

@@ -1,10 +1,10 @@
 import {INPC} from "./series.ts";
-export type Indice={nome:string;sgs:number;sidra:[tabela:number,variavel:number];ano:number;mes:number;fonte:string;v:number[]};
+export type Indice={nome:string;sgs:number;sidra:[tabela:number,variavel:number];ipea:[variacao:string,numeroIndice:string];ano:number;mes:number;fonte:string;v:number[]};
 export type Colunas={D:string[][];nome:string[];V:number;I:number;F:number;T:number;H:number;pula:number;cab:boolean;qd:number[];qv:number[];outrasI:number[];outrasV:number[];certoV:boolean;qm:number[];qb:number[]};
 export type Resultado={erro?:'dupla'|'ini'|'valor'|'fim'|'ordem'|'antes'|'depois';fator?:number;a?:number;b?:number;n?:number;orig?:number;corr?:number;piso?:boolean};
-// Para incluir outro índice, acrescente um item: ano e mês da primeira variação e a lista mensal de series.ts. Inclua também em atualiza.mjs.
+// Para incluir outro índice, acrescente um item: ano e mês da primeira variação e a lista mensal de series.ts. Inclua também em atualiza.mjs. O confere.mjs confere todos os que estiverem aqui.
 export const INDICES: Record<string, Indice> = {
-INPC:{nome:'INPC (IBGE)',sgs:188,sidra:[1736,44],ano:1994,mes:7,fonte:'IBGE, tabela 1736 do Sidra, conferida com a série 188 do Banco Central',v:INPC}
+INPC:{nome:'INPC (IBGE)',sgs:188,sidra:[1736,44],ipea:['PRECOS12_INPCBR12','PRECOS12_INPC12'],ano:1994,mes:7,fonte:'IBGE, tabela 1736 do Sidra, conferida com a série 188 do Banco Central',v:INPC}
 };
 export const EM_BREVE=['IPCA','IPCA-E','IGP-M','Selic'];
 export const MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
@@ -126,6 +126,8 @@ export function limparCache(){cache.clear()}
 /** Fator acumulado de a até b (inclusive), sem arredondar, como no DrCalc. Guardado por período: milhares de linhas repetem as mesmas datas. */
 function fatorDe(x:Indice,a:number,b:number){const c=x.sgs+':'+a+':'+b;let f=cache.get(c);
   if(f===undefined){let p=1;for(let k=a;k<=b;k++)p*=1+x.v[k-k0(x)]/10000;f=p;cache.set(c,f)}return f}
+/** Em cima do meio centavo, a última casa do número decide para que lado arredondar: aí a conta é refeita só com inteiros. */
+function exato(x:Indice,c:number,a:number,b:number){let n=1n,d=1n;for(let k=a;k<=b;k++){n*=BigInt(10000+x.v[k-k0(x)]);d*=10000n}return Number((2n*BigInt(c)*n+d)/(2n*d))}
 export function corrigir(x:Indice,valor:number|null,i:number|null,f:number|null,comIni:boolean,comFim:boolean,piso=true):Resultado{
   if(i==null)return{erro:'ini'};if(valor==null)return{erro:'valor'};if(f==null)return{erro:'fim'};
   if(f<i)return{erro:'ordem'};
@@ -133,7 +135,7 @@ export function corrigir(x:Indice,valor:number|null,i:number|null,f:number|null,
   const a=comIni?i:i+1,b=comFim?f:f-1;
   if(b>kN(x))return{erro:'depois'};
   const fator=fatorDe(x,a,b),c=Math.round(Math.abs(valor)*100+1e-6)*Math.sign(valor);
-  let corr=Math.round(Math.abs(c)*fator+1e-7)*Math.sign(c);const segura=piso&&Math.abs(corr)<Math.abs(c);if(segura)corr=c; // deflação não deixa abaixo do original
+  const bruto=Math.abs(c)*fator;let corr=(Math.abs(bruto%1-.5)<bruto*1e-12+1e-9?exato(x,Math.abs(c),a,b):Math.round(bruto))*Math.sign(c);const segura=piso&&Math.abs(corr)<Math.abs(c);if(segura)corr=c; // deflação não deixa abaixo do original
   return{fator,a,b,n:Math.max(0,b-a+1),orig:c,corr,piso:segura||undefined};
 }
 // Formatação própria: bem mais rápida que toLocaleString em tabelas longas

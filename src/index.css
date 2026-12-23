@@ -18,7 +18,7 @@
   --accent: light-dark(#ffe6dc, #451b3a); --accent-foreground: var(--foreground);
   --destructive: light-dark(#b3123a, #ff8ba3);
   --border: light-dark(#ead6e4, #442242); --input: light-dark(#94708d, #9c7296); --ring: light-dark(#d43a08, #ff8d66);
-  --valor: light-dark(#bd3406, #ff9468);
+  --valor: light-dark(#bd3406, #ff9468); --certo: light-dark(#1a7340, #6fd694);
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
@@ -28,7 +28,7 @@
   --color-popover: var(--popover); --color-popover-foreground: var(--popover-foreground); --color-primary: var(--primary); --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary); --color-secondary-foreground: var(--secondary-foreground); --color-muted: var(--muted); --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent); --color-accent-foreground: var(--accent-foreground); --color-destructive: var(--destructive); --color-border: var(--border);
-  --color-input: var(--input); --color-ring: var(--ring); --color-laranja: var(--laranja); --color-ameixa: var(--ameixa); --color-valor: var(--valor);
+  --color-input: var(--input); --color-ring: var(--ring); --color-laranja: var(--laranja); --color-ameixa: var(--ameixa); --color-valor: var(--valor); --color-certo: var(--certo);
   --radius-md: 8px; --radius-lg: 10px; --radius-sm: 5px;
 }
 @layer base {

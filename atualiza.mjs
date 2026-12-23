@@ -1,9 +1,9 @@
-// Acrescenta em src/lib/series.ts os meses que saíram. Só grava o que o Banco Central e o IBGE publicam igual.
+// Acrescenta em src/lib/series.ts os meses que saíram. Só grava o que o Banco Central e o Ipea publicam igual. Os dois republicam o IBGE, que não aceita acesso dos servidores do GitHub.
 // Rodado pelo GitHub (.github/workflows/indices.yml); à mão: node atualiza.mjs
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs"
 import { pathToFileURL } from "node:url"
 
-const SERIES = [{ nome: "INPC", sgs: 188, tabela: 1736, variavel: 44, inicio: 1994 * 12 + 6 }] // mês contínuo: ano * 12 + mês - 1
+const SERIES = [{ nome: "INPC", sgs: 188, ipea: "PRECOS12_INPCBR12", inicio: 1994 * 12 + 6 }] // mês contínuo: ano * 12 + mês - 1
 const MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"], rot = (k) => `${MES[k % 12]}/${Math.floor(k / 12)}`
 const cent = (t) => { const v = Math.round(parseFloat(t) * 100); if (!Number.isFinite(v)) throw Error(`Valor que não é número: ${t}`); return v }
 
@@ -23,11 +23,11 @@ export async function novos(s, gravada, { busca = fetch, hoje = new Date(), espe
   gravada.forEach((v, i) => { if (cent(bc[i].valor) !== v) throw Error(`${rot(s.inicio + i)} mudou no Banco Central: aqui ${v / 100}, lá ${bc[i].valor}. Confira antes de trocar.`) })
   const chegou = []
   if (bc.length > gravada.length) {
-    const j = await json(`https://servicodados.ibge.gov.br/api/v3/agregados/${s.tabela}/periodos/-60/variaveis/${s.variavel}?localidades=N1[all]`, busca, espera), ibge = j[0].resultados[0].series[0].serie
+    const ipea = new Map((await json(`https://www.ipeadata.gov.br/api/odata4/ValoresSerie(SERCODIGO='${s.ipea}')`, busca, espera)).value.map((r) => [+r.VALDATA.slice(0, 4) * 12 + +r.VALDATA.slice(5, 7) - 1, r.VALVALOR]))
     for (let i = gravada.length; i < bc.length; i++) {
-      const k = s.inicio + i, v = cent(bc[i].valor), t = ibge[`${Math.floor(k / 12)}${String((k % 12) + 1).padStart(2, "0")}`]
-      if (t === undefined) { console.log(`${rot(k)} ainda não está no IBGE. Tento de novo amanhã.`); break }
-      if (cent(t) !== v) throw Error(`${rot(k)} diverge: Banco Central ${bc[i].valor}, IBGE ${t}.`)
+      const k = s.inicio + i, v = cent(bc[i].valor), t = ipea.get(k)
+      if (t === undefined) { console.log(`${rot(k)} ainda não está no Ipea. Tento de novo amanhã.`); break }
+      if (+Number(t).toFixed(4) !== v / 100) throw Error(`${rot(k)} diverge: Banco Central ${bc[i].valor}, Ipea ${t}.`)
       if (Math.abs(v) > 500) throw Error(`${rot(k)} veio com ${bc[i].valor}%. É alto demais para entrar sem alguém olhar.`)
       chegou.push(v)
     }
