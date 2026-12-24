@@ -3,6 +3,7 @@
 // Usa o mesmo código de conta do site (src/lib/motor.ts). A conta de comparação é outra: só com inteiros, a partir do que o Banco Central devolve na hora.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { pathToFileURL } from "node:url"
+import { gravaPdf, nomePdf } from "./pdf.mjs"
 import { INDICES, corrigir, k0, kN, num, rot } from "./src/lib/motor.ts"
 import { A_MAO, TITULO, dataBR, nota, quanto } from "./src/lib/conferencia.ts"
 
@@ -115,9 +116,9 @@ export const indice = (h) => `# Conferências
 
 Todo mês, quando sai o índice novo, o GitHub confere a conta do site com o Banco Central e o Ipea e grava o resultado aqui, dando certo ou não. O que cada item testa está no [confere.mjs](../confere.mjs).
 
-| Dia | Índice | Meses | Resultado |
-| --- | --- | --- | --- |
-${h.map((r) => `| [${dataBR(r.dia)}](${r.arquivo}) | ${r.indice} | ${r.de} a ${r.ate} | ${r.ok ? "✅ tudo igual" : "❌ há diferença"} |`).join("\n")}
+| Dia | Índice | Meses | Resultado | PDF |
+| --- | --- | --- | --- | --- |
+${h.map((r) => `| [${dataBR(r.dia)}](${r.arquivo}) | ${r.indice} | ${r.de} a ${r.ate} | ${r.ok ? "✅ tudo igual" : "❌ há diferença"} | ${r.pdf ? `[${r.pdf}](pdf/${r.pdf})` : ""} |`).join("\n")}
 
 A conferência testa se os índices são os oficiais e se a conta do site está certa. Ela não diz se o INPC é o índice do seu caso nem qual é a data de início: isso é decisão de quem cuida do processo.
 
@@ -142,7 +143,9 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
       // Duas rodadas no mesmo dia ficam as duas: uma falha nunca é apagada pela seguinte
       const vez = h.filter((r) => r.dia === rodada.dia && r.indice === nome).length + 1
       rodada.arquivo = `${rodada.dia}-${nome.toLowerCase()}${vez > 1 ? `-${vez}` : ""}.md`
-      mkdirSync(pasta, { recursive: true }); writeFileSync(new URL(rodada.arquivo, pasta), t); h = [rodada, ...h]
+      mkdirSync(pasta, { recursive: true }); writeFileSync(new URL(rodada.arquivo, pasta), t)
+      const pdf = nomePdf(rodada, h); if (gravaPdf(rodada, fora, new URL(`pdf/${pdf}`, pasta))) rodada.pdf = pdf
+      h = [rodada, ...h]
       writeFileSync(arq, `[\n${h.map((r) => "  " + JSON.stringify(r)).join(",\n")}\n]\n`); writeFileSync(new URL("README.md", pasta), indice(h))
     }
   } catch (e) { if (!(e instanceof SemFonte)) throw e; console.error(e.message); process.exit(2) }

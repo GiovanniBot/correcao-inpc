@@ -18,7 +18,7 @@ Além disso, cada visita busca no Banco Central e no IBGE o que saiu depois do �
 
 ## Conferência mensal
 
-Na mesma rotina, `confere.mjs` testa cada índice do site e grava o relatório em [`conferencias/`](conferencias/README.md), dando certo ou não. O resultado aparece em https://giovannibot.github.io/correcao-inpc/conferencia.html.
+Na mesma rotina, `confere.mjs` testa cada índice do site e grava o relatório em [`conferencias/`](conferencias/README.md), dando certo ou não. Há uma cópia em PDF em `conferencias/pdf/`, com o índice e o último mês conferido no nome (`INPC-2026-11.pdf`). O resultado aparece em https://giovannibot.github.io/correcao-inpc/conferencia.html.
 
 1. Todos os meses gravados, com o Banco Central e com o Ipea.
 2. A conta do site em todos os pares de mês inicial e final, 10 valores sorteados em cada, contra uma conta só com inteiros feita com os dados do Banco Central.

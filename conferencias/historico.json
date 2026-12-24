@@ -1,3 +1,3 @@
 [
-  {"dia":"2026-12-23","indice":"INPC","de":"jul/1994","ate":"nov/2026","semente":1327649004,"arquivo":"2026-12-23-inpc.md","ok":true,"itens":[{"id":"bc","casos":389,"iguais":389,"ok":true},{"id":"ipea","casos":389,"iguais":389,"ok":true},{"id":"conta","casos":758550,"iguais":758550,"ok":true},{"id":"numero","casos":389,"iguais":389,"ok":true,"maior":0.00004753969105641964,"desde":"out/1995"},{"id":"calculadora","casos":40,"iguais":40,"ok":true,"centavo":9,"maior":12}]}
+  {"dia":"2026-12-23","indice":"INPC","de":"jul/1994","ate":"nov/2026","semente":1327649004,"arquivo":"2026-12-23-inpc.md","ok":true,"itens":[{"id":"bc","casos":389,"iguais":389,"ok":true},{"id":"ipea","casos":389,"iguais":389,"ok":true},{"id":"conta","casos":758550,"iguais":758550,"ok":true},{"id":"numero","casos":389,"iguais":389,"ok":true,"maior":0.00004753969105641964,"desde":"out/1995"},{"id":"calculadora","casos":40,"iguais":40,"ok":true,"centavo":9,"maior":12}],"pdf":"INPC-2026-11.pdf"}
 ]

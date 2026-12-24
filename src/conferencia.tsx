@@ -46,7 +46,7 @@ export default function Conferencia() {
               ))}
             </TableBody>
           </Table>
-          <Button asChild variant="outline"><a href={`${REPO}/blob/main/conferencias/${r.arquivo}`}>Abrir o relatório no GitHub</a></Button>
+          <Button asChild variant="outline"><a href={`${REPO}/blob/main/conferencias/${r.pdf ? `pdf/${r.pdf}` : r.arquivo}`}>{r.pdf ? "Abrir o relatório em PDF" : "Abrir o relatório no GitHub"}</a></Button>
         </section>}
 
         <Parte titulo="O que a conferência testa">

@@ -1,6 +1,6 @@
 // O que a conferência mensal (confere.mjs) grava e o que o site mostra dela.
 export type Item = { id: "bc" | "ipea" | "conta" | "numero" | "calculadora"; casos: number; iguais: number; ok: boolean; maior?: number; desde?: string; centavo?: number; semResposta?: boolean }
-export type Rodada = { dia: string; indice: string; de: string; ate: string; semente: number; arquivo: string; ok: boolean; itens: Item[] }
+export type Rodada = { dia: string; indice: string; de: string; ate: string; semente: number; arquivo: string; pdf?: string; ok: boolean; itens: Item[] }
 
 /** O que não dá para automatizar: o IBGE recusa os servidores do GitHub, e o DrCalc é um site de terceiros. */
 export const A_MAO = [
